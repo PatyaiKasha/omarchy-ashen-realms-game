@@ -1,6 +1,23 @@
 # Ashen Realms
 
-Процедурный 2.5D dungeon-roguelite для [Omarchy Game Vibes](https://omarchy.org), написанный в одном HTML-файле на Three.js с процедурными текстурами, Web Audio синтезом и поддержкой тем оформления Omarchy.
+Процедурный 2.5D dungeon-roguelite для [Omarchy Game Vibes](https://omarchy.org) и браузеров (Windows / Linux / macOS), написанный в одном HTML-файле на Three.js с процедурными текстурами, Web Audio синтезом и поддержкой тем оформления.
+
+## Как поиграть
+
+### 1. В браузере (Windows / Linux / macOS, без скачивания)
+Открой игру прямо по ссылке:
+**https://patyaikasha.github.io/omarchy-ashen-realms-game/**
+
+### 2. Офлайн на Windows (портативный архив)
+1. Скачай `ashen-realms-windows.zip` из последнего релиза:
+   **https://github.com/PatyaiKasha/omarchy-ashen-realms-game/releases/latest**
+2. Распакуй архив и запусти `Play-Ashen-Realms.bat` (или открой `ashen-realms\index.html` в Chrome, Edge или Firefox).
+
+### 3. В Omarchy Game Vibes (Linux)
+```bash
+omarchy games vibes install https://github.com/PatyaiKasha/omarchy-ashen-realms-game
+```
+Или через меню Omarchy: **Install → Gaming → Game Vibes**.
 
 ## Концепция и основные системы
 
@@ -27,11 +44,3 @@
 | `Esc` / `P` | Пауза (`Q` на паузе — выход в Game Vibes) |
 | `M` | Включить / выключить звук |
 | `?` | Справка по управлению |
-
-## Установка в Omarchy Game Vibes
-
-```bash
-omarchy games vibes install https://github.com/PatyaiKasha/omarchy-ashen-realms-game
-```
-
-Или через меню Omarchy: **Install → Gaming → Game Vibes**.
