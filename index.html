@@ -102,6 +102,27 @@
   .skill-desc { font-size: 12px; color: color-mix(in srgb, var(--foreground) 76%, var(--background)); flex: 1; }
   .skill-buy { margin-top: 6px; width: 100%; font-size: 12px; padding: 6px 10px; }
   .skill-buy:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+
+  .profile-bar { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
+  .profile-input { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--foreground) 28%, transparent); background: color-mix(in srgb, var(--foreground) 7%, var(--background)); color: var(--foreground); width: 180px; outline: none; user-select: text; }
+  .profile-input:focus { border-color: var(--accent); }
+  .tab-row { display: flex; justify-content: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tab-btn { font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent); background: color-mix(in srgb, var(--foreground) 6%, var(--background)); color: var(--foreground); cursor: pointer; }
+  .tab-btn.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--background)); color: var(--accent); font-weight: 700; }
+  .stats-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+  .stats-table th { padding: 7px 8px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent); color: var(--accent); font-size: 11px; letter-spacing: 0.8px; text-transform: uppercase; }
+  .stats-table td { padding: 7px 8px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); }
+  .stats-table tr.me td { background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 700; }
+  .stats-table tr.clickable { cursor: pointer; }
+  .stats-table tr.clickable:hover td { background: color-mix(in srgb, var(--foreground) 10%, transparent); }
+  .stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; text-align: left; margin-top: 4px; }
+  @media (max-width: 640px) { .stat-cards { grid-template-columns: repeat(2, 1fr); } }
+  .stat-box { padding: 10px 12px; border-radius: 9px; background: color-mix(in srgb, var(--foreground) 6%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 15%, transparent); }
+  .stat-box .lbl { font-size: 11px; color: color-mix(in srgb, var(--foreground) 62%, var(--background)); text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-box .val { font-size: 18px; font-weight: 700; color: var(--foreground); margin-top: 3px; }
+  .stat-box.hi .val { color: var(--accent); }
+  .stat-empty { padding: 22px 12px; font-size: 14px; color: color-mix(in srgb, var(--foreground) 60%, var(--background)); }
+  .hud-player { font-size: 11px; color: var(--cyan); letter-spacing: 0.5px; }
 </style>
 <!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
      three.min.js beside the games, since a page opened from a file can load a
@@ -120,6 +141,7 @@
       <span class="stat-pill ash">ASH <strong id="hud-ash">0</strong></span>
       <span class="stat-pill flask">FLASK [F] <strong id="hud-flasks">2</strong></span>
       <span class="stat-pill">FLOOR <strong id="hud-floor">1</strong></span>
+      <span class="stat-pill">PLAYER <strong id="hud-player">Hero</strong></span>
     </div>
     <div id="relic-strip"></div>
   </div>
@@ -151,6 +173,7 @@
     <button id="btn-play" class="btn" type="button">Enter Dungeon (Space)</button>
     <button id="btn-new-run" class="btn secondary" type="button" style="display:none">New Run</button>
     <button id="btn-tree-title" class="btn warn" type="button">Skill Tree (T)</button>
+    <button id="btn-stats-title" class="btn secondary" type="button">Players &amp; Stats (L)</button>
   </div>
   <p class="dim" style="margin-top:12px">? for all controls</p>
 </div></div>
@@ -161,6 +184,7 @@
   <div class="btn-row">
     <button id="btn-resume" class="btn" type="button">Resume</button>
     <button id="btn-tree-pause" class="btn warn" type="button">Skill Tree (T)</button>
+    <button id="btn-stats-pause" class="btn secondary" type="button">Players &amp; Stats (L)</button>
     <button id="btn-restart-pause" class="btn secondary" type="button">New Run</button>
   </div>
   <p class="leave" style="margin-top:14px">Press <span class="key">Q</span> to go back to Game Vibes</p>
@@ -174,6 +198,7 @@
   <div class="btn-row">
     <button id="btn-retry" class="btn" type="button">Descend Again (Space)</button>
     <button id="btn-tree-over" class="btn warn" type="button">Upgrade Skill Tree (T)</button>
+    <button id="btn-stats-over" class="btn secondary" type="button">Players &amp; Stats (L)</button>
   </div>
 </div></div>
 
@@ -187,6 +212,7 @@
     <tr><td class="key">F</td><td>Drink Healing Flask</td></tr>
     <tr><td class="key">1 2 3</td><td>Pick Level-Up Relic or Shrine Choice</td></tr>
     <tr><td class="key">T</td><td>Open Permanent Skill Tree</td></tr>
+    <tr><td class="key">L</td><td>Players &amp; Statistics Leaderboard</td></tr>
     <tr><td class="key">Esc / P</td><td>Pause, resume, back to all games</td></tr>
     <tr><td class="key">M</td><td>Sound on or off</td></tr>
     <tr><td class="key">?</td><td>This help</td></tr>
@@ -209,6 +235,26 @@
     <div id="tree-grid" class="tree-grid"></div>
     <div class="btn-row">
       <button id="btn-tree-close" class="btn" type="button">Close (T)</button>
+    </div>
+  </div>
+</div>
+
+<div id="stats-modal" class="modal">
+  <div class="modal-box" style="width:min(820px,94vw)">
+    <h2>PLAYERS &amp; STATS</h2>
+    <div class="modal-sub">Switch player profile to track separate runs and compete on the leaderboard</div>
+    <div class="profile-bar">
+      <input id="player-name-input" class="profile-input" type="text" maxlength="16" placeholder="Player name..." autocomplete="off">
+      <button id="btn-set-player" class="btn" type="button" style="padding:7px 14px">Switch / Add Player</button>
+    </div>
+    <div class="tab-row">
+      <button class="tab-btn active" data-tab="leaderboard" type="button">Leaderboard</button>
+      <button class="tab-btn" data-tab="profile" type="button">Player Details</button>
+      <button class="tab-btn" data-tab="history" type="button">Run History</button>
+    </div>
+    <div id="stats-body"></div>
+    <div class="btn-row">
+      <button id="btn-stats-close" class="btn" type="button">Close (L)</button>
     </div>
   </div>
 </div>
@@ -342,7 +388,7 @@ addEventListener('resize', () => {
 const ACTIONS = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
   action: ['Space', 'Enter'], dash: ['ShiftLeft', 'ShiftRight', 'KeyK'],
-  interact: ['KeyE'], heal: ['KeyF'], tree: ['KeyT'],
+  interact: ['KeyE'], heal: ['KeyF'], tree: ['KeyT'], stats: ['KeyL'],
   choice1: ['Digit1'], choice2: ['Digit2'], choice3: ['Digit3'],
   pause: ['Escape', 'KeyP'], leave: ['KeyQ'], mute: ['KeyM'], help: ['Slash'],
 };
@@ -351,6 +397,7 @@ let _inStep = false;
 const isHeld = action => ACTIONS[action].some(code => _held.has(code));
 const wasPressed = action => ACTIONS[action].some(code => (_inStep ? _stepPressed : _pressed).has(code));
 addEventListener('keydown', event => {
+  if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
   if (Object.values(ACTIONS).flat().includes(event.code)) event.preventDefault();
   const moving = ['left', 'right', 'up', 'down'].some(action => ACTIONS[action].includes(event.code));
   if (!event.repeat || (KEY_REPEAT && moving)) { _pressed.add(event.code); _stepPressed.add(event.code); }
@@ -457,6 +504,83 @@ let meta = FIXED_SEED ? defaultMeta() : (() => {
 })();
 function saveMeta() { if (!FIXED_SEED) saved.set('meta', meta); }
 
+// --- Player Profiles & Statistics ---
+const defaultPlayerRecord = name => ({
+  name, runs: 0, bestScore: 0, totalScore: 0, bestFloor: 1,
+  kills: 0, bossesSlain: 0, roomsCleared: 0, relicsCollected: 0,
+  damageDealt: 0, critsLanded: 0, ashEarned: 0, playTime: 0, lastPlayed: null,
+});
+const defaultStatsStore = () => ({
+  activePlayer: 'Hero',
+  players: { Hero: defaultPlayerRecord('Hero') },
+  history: [],
+});
+let statsStore = FIXED_SEED ? defaultStatsStore() : (() => {
+  const s = saved.get('playerStats', null);
+  if (!s || typeof s !== 'object' || !s.players || typeof s.players !== 'object') return defaultStatsStore();
+  const active = typeof s.activePlayer === 'string' && s.activePlayer.trim() ? s.activePlayer.trim() : 'Hero';
+  const players = {};
+  for (const [k, v] of Object.entries(s.players)) {
+    if (v && typeof v === 'object') players[k] = { ...defaultPlayerRecord(k), ...v, name: k };
+  }
+  if (!players[active]) players[active] = defaultPlayerRecord(active);
+  return { activePlayer: active, players, history: Array.isArray(s.history) ? s.history.slice(0, 15) : [] };
+})();
+function saveStatsStore() { if (!FIXED_SEED) saved.set('playerStats', statsStore); }
+function getActivePlayer() {
+  const name = statsStore.activePlayer || 'Hero';
+  if (!statsStore.players[name]) statsStore.players[name] = defaultPlayerRecord(name);
+  return statsStore.players[name];
+}
+function setActivePlayer(rawName) {
+  const clean = (rawName || '').trim().slice(0, 16) || 'Hero';
+  statsStore.activePlayer = clean;
+  if (!statsStore.players[clean]) statsStore.players[clean] = defaultPlayerRecord(clean);
+  saveStatsStore();
+  updateTitleMeta();
+  updateHud();
+  renderStatsModal();
+}
+function formatDuration(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
+}
+function escHtml(str) {
+  return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+function recordCompletedRun() {
+  if (!run) return;
+  const rec = getActivePlayer();
+  const sc = Math.floor(score);
+  rec.runs += 1;
+  rec.totalScore += sc;
+  if (sc > rec.bestScore) rec.bestScore = sc;
+  if (run.floor > rec.bestFloor) rec.bestFloor = run.floor;
+  rec.kills += run.kills || 0;
+  rec.bossesSlain += run.bossesSlain || 0;
+  rec.roomsCleared += run.roomsCleared || 0;
+  rec.relicsCollected += run.relicsCollected || 0;
+  rec.damageDealt += Math.round(run.damageDealt || 0);
+  rec.critsLanded += run.critsLanded || 0;
+  rec.ashEarned += run.runAsh || 0;
+  rec.playTime += run.elapsed || 0;
+  rec.lastPlayed = Date.now();
+  statsStore.history.unshift({
+    player: rec.name,
+    score: sc,
+    floor: run.floor,
+    rooms: run.roomsCleared || 0,
+    kills: run.kills || 0,
+    bosses: run.bossesSlain || 0,
+    relics: run.relicsCollected || 0,
+    duration: Math.round(run.elapsed || 0),
+    at: Date.now(),
+  });
+  if (statsStore.history.length > 15) statsStore.history.length = 15;
+  saveStatsStore();
+}
+
 // --- Bloom Composer (dark themes only) ---
 let composer = null;
 function initBloom() {
@@ -490,6 +614,8 @@ let p = null; // player runtime state
 let activeModal = null; // null | 'levelup' | 'shrine' | 'relic'
 let modalChoices = [];
 let treeOpen = false;
+let statsOpen = false;
+let statsTab = 'leaderboard';
 let toastTimer = 0;
 let camBasePos = new THREE.Vector3(), camBaseTarget = new THREE.Vector3();
 let camLeadX = 0, camLeadZ = 0;
@@ -931,6 +1057,29 @@ function build() {
   $('btn-tree-over').addEventListener('click', () => toggleTree(true));
   $('btn-tree-pause').addEventListener('click', () => toggleTree(true));
   $('btn-tree-close').addEventListener('click', () => toggleTree(false));
+  $('btn-stats-title').addEventListener('click', () => toggleStats(true));
+  $('btn-stats-over').addEventListener('click', () => toggleStats(true));
+  $('btn-stats-pause').addEventListener('click', () => toggleStats(true));
+  $('btn-stats-close').addEventListener('click', () => toggleStats(false));
+  $('btn-set-player').addEventListener('click', () => {
+    setActivePlayer($('player-name-input').value);
+    $('player-name-input').blur();
+  });
+  $('player-name-input').addEventListener('keydown', ev => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      setActivePlayer($('player-name-input').value);
+      $('player-name-input').blur();
+    } else if (ev.key === 'Escape') {
+      $('player-name-input').blur();
+    }
+  });
+  for (const btn of document.querySelectorAll('#stats-modal .tab-btn')) {
+    btn.addEventListener('click', () => {
+      statsTab = btn.dataset.tab;
+      renderStatsModal();
+    });
+  }
 
   // Track mouse movement to decide mouse-aim vs keyboard-aim
   renderer.domElement.addEventListener('pointermove', () => { if (state === 'playing') useMouseAim = true; });
@@ -989,6 +1138,11 @@ function saveRunState() {
     floor: run.floor,
     roomsCleared: run.roomsCleared,
     kills: run.kills,
+    bossesSlain: run.bossesSlain || 0,
+    relicsCollected: run.relicsCollected || 0,
+    damageDealt: run.damageDealt || 0,
+    critsLanded: run.critsLanded || 0,
+    elapsed: run.elapsed || 0,
     runAsh: run.runAsh,
     curKey: run.curKey,
     rooms: run.rooms,
@@ -1012,7 +1166,8 @@ function loadSavedRun() {
 function updateTitleMeta() {
   const s = loadSavedRun();
   hasSavedRun = !!s;
-  $('title-meta').textContent = `Ash Shards: ${meta.ashShards} · Best Floor: ${meta.bestFloor} · Permanent upgrades persist across deaths`;
+  const ap = getActivePlayer();
+  $('title-meta').textContent = `Player: ${ap.name} · Best: ${formatScore(ap.bestScore)} · Ash Shards: ${meta.ashShards} · Best Floor: ${meta.bestFloor}`;
   $('btn-play').textContent = hasSavedRun ? `Continue Floor ${s.floor} (Space)` : 'Enter Dungeon (Space)';
   $('btn-new-run').style.display = hasSavedRun ? 'inline-block' : 'none';
 }
@@ -1550,6 +1705,7 @@ function updateHud() {
   $('hud-ash').textContent = `${meta.ashShards + run.runAsh}`;
   $('hud-flasks').textContent = `${p.flasks}`;
   $('hud-floor').textContent = `${run.floor}`;
+  $('hud-player').textContent = statsStore.activePlayer;
 
   // Relic strip
   const strip = $('relic-strip');
@@ -1616,6 +1772,7 @@ function triggerRelicModal(heading, sub) {
     desc: rel.desc,
     apply: () => {
       p.relics[rel.id] = (p.relics[rel.id] || 0) + 1;
+      run.relicsCollected = (run.relicsCollected || 0) + 1;
       if (rel.id === 'ward') { const st = getStats(); p.maxHp = st.maxHp; p.hp = Math.min(p.maxHp, p.hp + 20); }
       showToast(`Claimed ${rel.name}!`, 2.0);
       emitBurst(p.x, 1.0, p.z, rel.color, 20, 6, 0.55);
@@ -1655,6 +1812,7 @@ function triggerShrineModal() {
       apply: () => {
         const rel = RELICS[Math.floor(random() * RELICS.length)];
         p.relics[rel.id] = (p.relics[rel.id] || 0) + 1;
+        run.relicsCollected = (run.relicsCollected || 0) + 1;
         run.runAsh += 15;
         score += Math.round(120 * getStats().ashMult);
         showToast(`Shrine granted ${rel.name} & +15 Ash!`, 2.2);
@@ -1697,8 +1855,93 @@ function renderSkillTree() {
 
 function toggleTree(open) {
   treeOpen = open !== undefined ? open : !treeOpen;
+  if (treeOpen && statsOpen) toggleStats(false);
   if (treeOpen) renderSkillTree();
   $('tree-modal').classList.toggle('show', treeOpen);
+}
+
+function renderStatsModal() {
+  const ap = getActivePlayer();
+  const inp = $('player-name-input');
+  if (document.activeElement !== inp) inp.value = ap.name;
+  for (const btn of document.querySelectorAll('#stats-modal .tab-btn')) {
+    btn.classList.toggle('active', btn.dataset.tab === statsTab);
+  }
+  const body = $('stats-body');
+  if (statsTab === 'leaderboard') {
+    const list = Object.values(statsStore.players).sort((a, b) => (b.bestScore - a.bestScore) || (b.kills - a.kills) || a.name.localeCompare(b.name));
+    const rows = list.map((pl, idx) => {
+      const avg = pl.runs > 0 ? Math.round(pl.totalScore / pl.runs) : 0;
+      const isMe = pl.name === ap.name;
+      return `<tr class="clickable${isMe ? ' me' : ''}" data-player="${escHtml(pl.name)}">
+        <td>${idx + 1}</td>
+        <td>${escHtml(pl.name)}${isMe ? ' *' : ''}</td>
+        <td>${formatScore(pl.bestScore)}</td>
+        <td>${formatScore(avg)}</td>
+        <td>${pl.bestFloor}</td>
+        <td>${pl.kills}</td>
+        <td>${pl.bossesSlain}</td>
+        <td>${pl.runs}</td>
+        <td>${formatDuration(pl.playTime)}</td>
+      </tr>`;
+    }).join('');
+    body.innerHTML = `<table class="stats-table">
+      <thead><tr><th>#</th><th>Player</th><th>Best</th><th>Avg</th><th>Floor</th><th>Kills</th><th>Bosses</th><th>Runs</th><th>Time</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+    for (const tr of body.querySelectorAll('tr[data-player]')) {
+      tr.addEventListener('click', () => setActivePlayer(tr.dataset.player));
+    }
+  } else if (statsTab === 'profile') {
+    const avg = ap.runs > 0 ? Math.round(ap.totalScore / ap.runs) : 0;
+    const liveNote = run && state === 'playing'
+      ? `<p class="dim" style="font-size:12px;margin:0 0 10px">Current run (${escHtml(ap.name)}): Score ${formatScore(score)} · Realm ${run.floor} · ${run.kills} kills · ${formatDuration(run.elapsed)}</p>`
+      : '';
+    const cards = [
+      ['Best Score', formatScore(ap.bestScore), true],
+      ['Best Realm', `Floor ${ap.bestFloor}`, true],
+      ['Runs Played', `${ap.runs}`, false],
+      ['Avg Score', formatScore(avg), false],
+      ['Foes Slain', `${ap.kills}`, false],
+      ['Bosses Slain', `${ap.bossesSlain}`, true],
+      ['Rooms Cleared', `${ap.roomsCleared}`, false],
+      ['Relics Claimed', `${ap.relicsCollected}`, false],
+      ['Damage Dealt', formatScore(ap.damageDealt), false],
+      ['Crits Landed', `${ap.critsLanded}`, false],
+      ['Ash Earned', `${ap.ashEarned}`, false],
+      ['Total Time', formatDuration(ap.playTime), false],
+    ];
+    body.innerHTML = liveNote + `<div class="stat-cards">${cards.map(([l, v, hi]) =>
+      `<div class="stat-box${hi ? ' hi' : ''}"><div class="lbl">${l}</div><div class="val">${v}</div></div>`
+    ).join('')}</div>`;
+  } else {
+    if (!statsStore.history.length) {
+      body.innerHTML = '<div class="stat-empty">No completed runs recorded yet. Enter the dungeon to log your first run!</div>';
+    } else {
+      const rows = statsStore.history.map((h, i) => `<tr>
+        <td>${i + 1}</td>
+        <td>${escHtml(h.player)}</td>
+        <td>${formatScore(h.score)}</td>
+        <td>${h.floor}</td>
+        <td>${h.rooms}</td>
+        <td>${h.kills}</td>
+        <td>${h.bosses}</td>
+        <td>${h.relics}</td>
+        <td>${formatDuration(h.duration)}</td>
+      </tr>`).join('');
+      body.innerHTML = `<table class="stats-table">
+        <thead><tr><th>#</th><th>Player</th><th>Score</th><th>Floor</th><th>Rooms</th><th>Kills</th><th>Bosses</th><th>Relics</th><th>Time</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+    }
+  }
+}
+
+function toggleStats(open) {
+  statsOpen = open !== undefined ? open : !statsOpen;
+  if (statsOpen && treeOpen) toggleTree(false);
+  if (statsOpen) renderStatsModal();
+  $('stats-modal').classList.toggle('show', statsOpen);
 }
 
 // --- Reset & Start Run ---
@@ -1706,6 +1949,7 @@ function reset() {
   activeModal = null;
   $('choice-modal').classList.remove('show');
   toggleTree(false);
+  toggleStats(false);
 
   const savedState = loadSavedRun();
   if (savedState) {
@@ -1714,6 +1958,11 @@ function reset() {
       floor: savedState.floor,
       roomsCleared: savedState.roomsCleared || 0,
       kills: savedState.kills || 0,
+      bossesSlain: savedState.bossesSlain || 0,
+      relicsCollected: savedState.relicsCollected || 0,
+      damageDealt: savedState.damageDealt || 0,
+      critsLanded: savedState.critsLanded || 0,
+      elapsed: savedState.elapsed || 0,
       runAsh: savedState.runAsh || 0,
       curKey: savedState.curKey,
       rooms: savedState.rooms,
@@ -1742,6 +1991,11 @@ function reset() {
       floor: 1,
       roomsCleared: 0,
       kills: 0,
+      bossesSlain: 0,
+      relicsCollected: 0,
+      damageDealt: 0,
+      critsLanded: 0,
+      elapsed: 0,
       runAsh: 0,
       curKey: '0,0',
       rooms: generateFloor(1),
@@ -1807,6 +2061,8 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
   if (e.hp <= 0) return;
   const dmg = Math.max(1, Math.round(rawDmg));
   e.hp -= dmg;
+  run.damageDealt = (run.damageDealt || 0) + dmg;
+  if (isCrit) run.critsLanded = (run.critsLanded || 0) + 1;
   e.flash = 0.12;
   if (relicCount('frost') > 0) e.chill = 2.2;
   const kb = e.kind === 'boss' ? 1.8 : e.kind === 'brute' ? 4.2 : 8.5;
@@ -1850,6 +2106,7 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
     const st = getStats();
     score += Math.round(e.scoreVal * st.ashMult);
     run.kills += 1;
+    if (e.kind === 'boss') run.bossesSlain = (run.bossesSlain || 0) + 1;
     // Drops
     const xpOrbs = e.kind === 'boss' ? 6 : 2;
     for (let i = 0; i < xpOrbs; i++) spawnPickup('xp', e.x, e.z, Math.ceil(e.xp / xpOrbs));
@@ -1897,12 +2154,13 @@ function damagePlayer(rawDmg, srcX, srcZ) {
       return;
     }
 
-    // Player died: bank Ash Shards permanently & clear mid-run save
+    // Player died: bank Ash Shards permanently, log player stats & clear mid-run save
     const banked = run.runAsh;
     meta.ashShards += banked;
     meta.totalRuns += 1;
     if (run.floor > meta.bestFloor) meta.bestFloor = run.floor;
     saveMeta();
+    recordCompletedRun();
     clearSavedRun();
     $('over-ash').textContent = `Kept +${banked} Ash Shards (Total: ${meta.ashShards}) — press T for Skill Tree`;
     $('boss-bar-wrap').classList.remove('show');
@@ -2069,7 +2327,8 @@ function clampToRoom(obj, r) {
 // --- Fixed-Step Simulation ---
 function update(dt) {
   if (wasPressed('tree')) { toggleTree(); return; }
-  if (treeOpen) return;
+  if (wasPressed('stats')) { toggleStats(); return; }
+  if (treeOpen || statsOpen) return;
 
   // Choice modal pauses simulation until 1/2/3 or click
   if (activeModal) {
@@ -2078,6 +2337,8 @@ function update(dt) {
     else if (wasPressed('choice3')) selectChoice(2);
     return;
   }
+
+  run.elapsed = (run.elapsed || 0) + dt;
 
   const st = getStats();
   roomTransitionCooldown = Math.max(0, roomTransitionCooldown - dt);
@@ -2561,7 +2822,8 @@ function draw(dt) {
 
 function screenInput(code) {
   if (code === 'KeyT') { toggleTree(); return true; }
-  if (treeOpen) return true;
+  if (code === 'KeyL') { toggleStats(); return true; }
+  if (treeOpen || statsOpen) return true;
   return false;
 }
 
