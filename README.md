@@ -1,48 +1,48 @@
 # Ashen Realms
 
-Процедурный 2.5D dungeon-roguelite для [Omarchy Game Vibes](https://omarchy.org) и браузеров (Windows / Linux / macOS), написанный в одном HTML-файле на Three.js с процедурными текстурами, Web Audio синтезом и поддержкой тем оформления.
+A procedural 2.5D dungeon roguelite for [Omarchy Game Vibes](https://omarchy.org) and web browsers (Windows / Linux / macOS), built as a single HTML file with Three.js, procedural textures, Web Audio synthesis, and theme support.
 
-## Как поиграть
+## How to Play
 
-### 1. В браузере (Windows / Linux / macOS, без скачивания)
-Открой игру прямо по ссылке:
+### 1. In the Browser (Windows / Linux / macOS, no download required)
+Play directly at:
 **https://patyaikasha.github.io/omarchy-ashen-realms-game/**
 
-### 2. Офлайн на Windows (портативный архив)
-1. Скачай `ashen-realms-windows.zip` из последнего релиза:
+### 2. Offline on Windows (portable archive)
+1. Download `ashen-realms-windows.zip` from the latest release:
    **https://github.com/PatyaiKasha/omarchy-ashen-realms-game/releases/latest**
-2. Распакуй архив и запусти `Play-Ashen-Realms.bat` (или открой `ashen-realms\index.html` в Chrome, Edge или Firefox).
+2. Extract the archive and run `Play-Ashen-Realms.bat` (or open `ashen-realms\index.html` in Chrome, Edge, or Firefox).
 
-### 3. В Omarchy Game Vibes (Linux)
+### 3. In Omarchy Game Vibes (Linux)
 ```bash
 omarchy games vibes install https://github.com/PatyaiKasha/omarchy-ashen-realms-game
 ```
-Или через меню Omarchy: **Install → Gaming → Game Vibes**.
+Or via the Omarchy menu: **Install → Gaming → Game Vibes**.
 
-## Концепция и основные системы
+## Concept & Core Systems
 
-- **Процедурная генерация подземелий** — каждый этаж (Realm) генерирует связную карту комнат (входной зал, боевые комнаты с колоннами и ловушками, сокровищницы, древние святилища и зал босса) с миникартой в HUD.
-- **Боевая система и управление** — отзывчивое движение, направленный удар **Ember Slash** (каждый 3-й удар комбо выпускает пробивающую **Ember Wave**), рывок **Ash Dash** с окном неуязвимости, хит-флеши, отбрасывание, тряска камеры и частицы.
-- **Враги и ИИ** — **Ash Stalker** (рывок ближнего боя), **Cinder Cultist** (телеграфируемый выстрел лучом/сферой), **Brimstone Brute** (тяжёлый удар по области).
-- **Боссы этажей** — **The Ashen Warden**, **Cinder Sovereign**, **Hollow Pyromancer** и **Eternal Ash Lord** с фазами и телеграфируемыми атаками (круговой залп, рывок по линии, метеоритный дождь).
-- **Ловушки, сокровища и события** — шипастые плиты (наносят урон и игроку, и врагам), разбиваемые урны, сундуки с реликвиями и **Ancient Ash Shrines** с выбором риск/награда.
-- **Реликвии и прокачка в забеге** — 8 стакаемых реликвий (*Chain Spark*, *Vampiric Fang*, *Frost Edge*, *Twin Ember*, *Iron Ward*, *Swift Gale*, *Crit Sigil*, *Blazing Trail*), сбор душ для повышения уровня.
-- **Постоянная мета-прогрессия и древо навыков** — **Ash Shards** сохраняются после смерти и тратятся в постоянном **Ashen Skill Tree** (*Ashen Heart*, *Keen Edge*, *Cinder Stride*, *Alchemist Satchel*, *Ash Harvester*, *Phoenix Ember*).
-- **Система сохранений** — прогресс текущего забега автоматически сохраняется при зачистке и смене комнат, а мета-прогресс и лучший счёт хранятся постоянно.
-- **Профили и статистика игроков** — переключение профилей игроков, таблица лидеров (лучший/средний счёт, этаж, убийства, боссы, время), подробная карточка статистики игрока (урон, криты, реликвии, зачищенные комнаты) и история последних забегов (`L`).
+- **Procedural dungeon generation** — each floor (Realm) generates a connected map of rooms (entrance hall, combat rooms with pillars and traps, treasure rooms, ancient shrines, and a boss arena) with a HUD minimap.
+- **Combat & controls** — responsive movement, directional **Ember Slash** (every 3rd combo hit unleashes a piercing **Ember Wave**), **Ash Dash** with invulnerability frames, hit flashes, knockback, camera shake, and particles.
+- **Enemies & AI** — **Ash Stalker** (melee lunge), **Cinder Cultist** (telegraphed beam/orb shot), and **Brimstone Brute** (heavy area slam).
+- **Floor bosses** — **The Ashen Warden**, **Cinder Sovereign**, **Hollow Pyromancer**, and **Eternal Ash Lord** with phases and telegraphed attacks (radial volley, line dash, meteor shower).
+- **Traps, treasure & events** — spike plates (damaging both the player and enemies), breakable urns, relic chests, and **Ancient Ash Shrines** with risk/reward choices.
+- **Relics & in-run upgrades** — 8 stackable relics (*Chain Spark*, *Vampiric Fang*, *Frost Edge*, *Twin Ember*, *Iron Ward*, *Swift Gale*, *Crit Sigil*, *Blazing Trail*) and soul collection to level up.
+- **Persistent meta-progression & skill tree** — **Ash Shards** persist after death and are spent in the permanent **Ashen Skill Tree** (*Ashen Heart*, *Keen Edge*, *Cinder Stride*, *Alchemist Satchel*, *Ash Harvester*, *Phoenix Ember*).
+- **Save system** — current run progress auto-saves when clearing and switching rooms, while meta-progression and best scores are saved permanently.
+- **Player profiles & statistics** — player profile switching, leaderboard (best/average score, floor, kills, bosses, time), detailed player stat card (damage, crits, relics, rooms cleared), and recent run history (`L`).
 
-## Управление
+## Controls
 
-| Клавиши | Действие |
+| Keys | Action |
 | --- | --- |
-| `W A S D` / `Стрелки` | Передвижение |
-| `Space` / `ЛКМ` | Ember Slash (3-й удар выпускает Ember Wave) |
-| `Shift` / `ПКМ` / `K` | Ash Dash (рывок с неуязвимостью) |
-| `E` | Открыть сундук / активировать святилище / спуститься в портал |
-| `F` | Выпить Healing Flask |
-| `1` `2` `3` | Выбор реликвии или дара святилища |
-| `T` | Открыть постоянное древо навыков (Ashen Skill Tree) |
-| `L` | Профили игроков, таблица лидеров и история забегов |
-| `Esc` / `P` | Пауза (`Q` на паузе — выход в Game Vibes) |
-| `M` | Включить / выключить звук |
-| `?` | Справка по управлению |
+| `W A S D` / `Arrow Keys` | Move |
+| `Space` / `LMB` | Ember Slash (3rd hit unleashes Ember Wave) |
+| `Shift` / `RMB` / `K` | Ash Dash (dash with invulnerability) |
+| `E` | Open chest / activate shrine / enter portal |
+| `F` | Drink Healing Flask |
+| `1` `2` `3` | Choose a relic or shrine blessing |
+| `T` | Open permanent skill tree (Ashen Skill Tree) |
+| `L` | Player profiles, leaderboard, and run history |
+| `Esc` / `P` | Pause (`Q` while paused — quit to Game Vibes) |
+| `M` | Mute / unmute audio |
+| `?` | Controls help |
