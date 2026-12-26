@@ -34,8 +34,11 @@
 
   .hud-center { display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .score-box { display: flex; align-items: baseline; gap: 14px; font-size: 18px; padding: 6px 16px; border-radius: 10px; background: color-mix(in srgb, var(--background) 78%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 15%, transparent); }
-  #score { font-weight: 700; color: var(--foreground); font-size: 20px; }
+  #score { font-weight: 700; color: var(--foreground); font-size: 20px; display: inline-block; transition: transform 0.11s cubic-bezier(0.2, 1.8, 0.4, 1), color 0.12s; }
+  #score.pop { transform: scale(1.24); color: var(--yellow); }
   #room-banner { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--yellow); padding: 3px 10px; border-radius: 6px; background: color-mix(in srgb, var(--background) 76%, transparent); border: 1px solid color-mix(in srgb, var(--yellow) 30%, transparent); }
+
+  #hit-flash { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; }
 
   .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   #minimap-wrap { padding: 8px; border-radius: 10px; background: color-mix(in srgb, var(--background) 82%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); }
@@ -130,6 +133,7 @@
 <script src="../three.min.js"></script>
 </head>
 <body>
+<div id="hit-flash"></div>
 <div id="hud">
   <div class="hud-left">
     <div class="hud-card">
@@ -472,6 +476,221 @@ function col(hex) { return new THREE.Color(hex); }
 function mixCol(hexA, hexB, t) { return new THREE.Color(hexA).lerp(new THREE.Color(hexB), t); }
 function shade(hex, toward, t) { return new THREE.Color(hex).lerp(new THREE.Color(toward), t); }
 
+// --- Crisp Layered Web Audio SFX Synthesizer ---
+let _sfxBus = null, _noiseBuf = null, _sfxStep = 0, _xpStreak = 0, _xpStreakAt = 0;
+function _sfxReady() {
+  if (_muted || _audio?.state !== 'running') return false;
+  if (!_sfxBus) {
+    const comp = _audio.createDynamicsCompressor();
+    comp.threshold.value = -12;
+    comp.knee.value = 14;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.002;
+    comp.release.value = 0.09;
+    comp.connect(_audio.destination);
+    _sfxBus = comp;
+  }
+  if (!_noiseBuf) {
+    const len = Math.ceil(_audio.sampleRate * 0.65);
+    _noiseBuf = _audio.createBuffer(1, len, _audio.sampleRate);
+    const data = _noiseBuf.getChannelData(0);
+    let s = 2463534242;
+    for (let i = 0; i < len; i++) {
+      s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
+      data[i] = ((s >>> 0) / 4294967296) * 2 - 1;
+    }
+  }
+  return true;
+}
+function _pitchJitter(span = 0.06) {
+  _sfxStep = (_sfxStep + 1) % 7;
+  return 1 + (((_sfxStep * 3) % 7) - 3) * (span / 3);
+}
+function sfxTone(freq, slideTo, dur, type = 'triangle', vol = 0.16, delay = 0, filterFreq = 0) {
+  if (!_sfxReady()) return;
+  const t = _audio.currentTime + delay;
+  const osc = _audio.createOscillator(), gain = _audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(Math.max(20, freq), t);
+  if (slideTo !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+  const atk = Math.min(0.004, dur * 0.2);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.linearRampToValueAtTime(vol, t + atk);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  if (filterFreq > 0) {
+    const f = _audio.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(filterFreq, t);
+    osc.connect(f).connect(gain).connect(_sfxBus);
+  } else {
+    osc.connect(gain).connect(_sfxBus);
+  }
+  osc.start(t);
+  osc.stop(t + dur + 0.01);
+}
+function sfxNoise(dur, vol = 0.2, filterType = 'bandpass', freqStart = 2400, freqEnd = 1200, q = 1.2, delay = 0) {
+  if (!_sfxReady()) return;
+  const t = _audio.currentTime + delay;
+  const src = _audio.createBufferSource();
+  src.buffer = _noiseBuf;
+  const f = _audio.createBiquadFilter(), gain = _audio.createGain();
+  f.type = filterType;
+  f.Q.value = q;
+  f.frequency.setValueAtTime(Math.max(60, freqStart), t);
+  if (freqEnd !== freqStart) f.frequency.exponentialRampToValueAtTime(Math.max(60, freqEnd), t + dur);
+  const atk = Math.min(0.003, dur * 0.15);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.linearRampToValueAtTime(vol, t + atk);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(gain).connect(_sfxBus);
+  const offset = ((_sfxStep * 0.07) % 0.35);
+  src.start(t, offset, Math.min(dur + 0.02, _noiseBuf.duration - offset));
+}
+const sfx = {
+  slash(combo, isWave) {
+    const j = _pitchJitter(0.05);
+    const pitch = (1 + combo * 0.12) * j;
+    // Crisp steel air-slice + blade ring
+    sfxNoise(0.068, 0.22, 'bandpass', 3600 * pitch, 950 * pitch, 1.4);
+    sfxNoise(0.022, 0.15, 'highpass', 4800, 3200, 0.8);
+    sfxTone(460 * pitch, 170 * pitch, 0.075, 'triangle', 0.14);
+    sfxTone(1480 * pitch, 980 * pitch, 0.045, 'sine', 0.06);
+    if (isWave) {
+      sfxNoise(0.14, 0.24, 'bandpass', 1800, 520, 1.8, 0.01);
+      sfxTone(640 * j, 220 * j, 0.15, 'sawtooth', 0.11, 0.01, 2200);
+      sfxTone(960 * j, 480 * j, 0.12, 'triangle', 0.10, 0.015);
+    }
+  },
+  hit(isCrit, isBoss, combo = 0) {
+    const j = _pitchJitter(0.07);
+    const cPitch = 1 + combo * 0.06;
+    // Razor-sharp impact crack + punchy body thump
+    sfxNoise(0.022, isCrit ? 0.34 : 0.25, 'highpass', isCrit ? 3400 : 2600, 1800, 0.9);
+    sfxNoise(0.055, isCrit ? 0.26 : 0.18, 'bandpass', 1900 * j, 620, 1.3);
+    sfxTone((isBoss ? 145 : 195) * j, isBoss ? 44 : 54, isCrit ? 0.09 : 0.068, 'sine', isCrit ? 0.30 : 0.24);
+    sfxTone(340 * cPitch * j, 120 * j, 0.05, 'triangle', 0.14);
+    if (isCrit) {
+      sfxTone(1240 * j, 1860 * j, 0.095, 'triangle', 0.16, 0.005);
+      sfxTone(1860 * j, 2480 * j, 0.11, 'sine', 0.11, 0.018);
+    }
+  },
+  kill(isBoss) {
+    const j = _pitchJitter(0.06);
+    sfxNoise(0.035, 0.32, 'highpass', 3000, 1200, 0.8);
+    sfxNoise(isBoss ? 0.42 : 0.16, isBoss ? 0.34 : 0.24, 'lowpass', isBoss ? 1400 : 1200, 220, 1.0);
+    sfxTone(isBoss ? 120 : 155 * j, 34, isBoss ? 0.38 : 0.16, 'sine', isBoss ? 0.38 : 0.30);
+    sfxTone(520 * j, 190 * j, 0.12, 'sawtooth', 0.11, 0.01, 1600);
+    if (isBoss) {
+      sfxTone(440, 440, 0.22, 'triangle', 0.16, 0.08);
+      sfxTone(554.37, 554.37, 0.24, 'triangle', 0.16, 0.16);
+      sfxTone(659.25, 880, 0.38, 'triangle', 0.18, 0.24);
+    }
+  },
+  playerHurt() {
+    sfxNoise(0.03, 0.34, 'highpass', 2400, 900, 0.9);
+    sfxNoise(0.16, 0.28, 'bandpass', 950, 280, 1.2);
+    sfxTone(140, 38, 0.16, 'sine', 0.36);
+    sfxTone(220, 74, 0.14, 'sawtooth', 0.18, 0, 1100);
+    sfxTone(680, 310, 0.06, 'square', 0.08, 0, 1600);
+  },
+  dash(hasBlaze) {
+    const j = _pitchJitter(0.06);
+    sfxNoise(0.09, 0.22, 'bandpass', 1200 * j, 3600 * j, 1.5);
+    sfxTone(310 * j, 110 * j, 0.085, 'sine', 0.16);
+    if (hasBlaze) {
+      sfxNoise(0.15, 0.24, 'bandpass', 2200, 680, 1.1, 0.015);
+      sfxTone(420, 160, 0.13, 'sawtooth', 0.11, 0.01, 1800);
+    }
+  },
+  urnBreak() {
+    const j = _pitchJitter(0.08);
+    sfxNoise(0.032, 0.24, 'bandpass', 3800 * j, 1900, 2.2);
+    sfxNoise(0.055, 0.18, 'bandpass', 2600 * j, 1100, 1.6, 0.02);
+    sfxTone(920 * j, 420 * j, 0.045, 'triangle', 0.11);
+    sfxTone(1380 * j, 760 * j, 0.04, 'sine', 0.08, 0.018);
+  },
+  slam(heavy = false) {
+    sfxNoise(0.03, heavy ? 0.34 : 0.26, 'highpass', 2200, 800, 0.9);
+    sfxNoise(heavy ? 0.26 : 0.18, heavy ? 0.30 : 0.24, 'lowpass', 950, 180, 1.0);
+    sfxTone(heavy ? 115 : 135, 30, heavy ? 0.26 : 0.18, 'sine', heavy ? 0.38 : 0.30);
+    sfxTone(200, 62, 0.14, 'sawtooth', 0.12, 0, 700);
+  },
+  pickup(kind) {
+    const now = performance.now();
+    if (kind === 'xp') {
+      _xpStreak = (now - _xpStreakAt < 650) ? Math.min(8, _xpStreak + 1) : 0;
+      _xpStreakAt = now;
+      const base = 720 * Math.pow(1.06, _xpStreak);
+      sfxTone(base, base * 1.28, 0.065, 'sine', 0.10);
+      sfxTone(base * 1.5, base * 1.85, 0.05, 'triangle', 0.06, 0.015);
+    } else if (kind === 'ash') {
+      sfxTone(1040, 1380, 0.05, 'triangle', 0.11);
+      sfxTone(1560, 1980, 0.07, 'sine', 0.09, 0.03);
+    } else {
+      sfxTone(587, 880, 0.09, 'sine', 0.13);
+      sfxTone(880, 1175, 0.11, 'triangle', 0.10, 0.045);
+    }
+  },
+  flask() {
+    sfxNoise(0.06, 0.10, 'highpass', 3600, 5200, 1.2);
+    sfxTone(523.25, 659.25, 0.10, 'sine', 0.15);
+    sfxTone(659.25, 987.77, 0.16, 'triangle', 0.14, 0.055);
+  },
+  chainSpark() {
+    const j = _pitchJitter(0.1);
+    sfxNoise(0.045, 0.18, 'highpass', 4200 * j, 2200, 1.5);
+    sfxTone(1680 * j, 920 * j, 0.055, 'sawtooth', 0.09, 0, 3200);
+  },
+  cultistFire() {
+    const j = _pitchJitter(0.06);
+    sfxNoise(0.045, 0.12, 'bandpass', 2400 * j, 900, 2.0);
+    sfxTone(520 * j, 210 * j, 0.09, 'sawtooth', 0.09, 0, 1800);
+  },
+  spikeSnap() {
+    sfxNoise(0.04, 0.18, 'highpass', 3200, 1600, 1.4);
+    sfxTone(740, 290, 0.05, 'square', 0.08, 0, 2000);
+  },
+  chest() {
+    sfxTone(523.25, 659.25, 0.10, 'triangle', 0.16);
+    sfxTone(659.25, 783.99, 0.11, 'triangle', 0.16, 0.065);
+    sfxTone(1046.5, 1318.5, 0.20, 'sine', 0.14, 0.13);
+  },
+  levelUp() {
+    sfxTone(523.25, 523.25, 0.10, 'triangle', 0.16);
+    sfxTone(659.25, 659.25, 0.11, 'triangle', 0.16, 0.06);
+    sfxTone(783.99, 783.99, 0.12, 'triangle', 0.16, 0.12);
+    sfxTone(1046.5, 1174.7, 0.24, 'sine', 0.18, 0.18);
+  },
+  roomClear() {
+    sfxTone(440, 554.37, 0.12, 'triangle', 0.14);
+    sfxTone(659.25, 880, 0.22, 'triangle', 0.15, 0.075);
+  },
+  descend() {
+    sfxNoise(0.22, 0.18, 'bandpass', 900, 2600, 1.5);
+    sfxTone(293.66, 587.33, 0.22, 'triangle', 0.16);
+    sfxTone(440, 880, 0.26, 'sine', 0.14, 0.07);
+  },
+  bossAwaken() {
+    sfxNoise(0.35, 0.22, 'lowpass', 700, 160, 1.2);
+    sfxTone(110, 55, 0.42, 'sawtooth', 0.20, 0, 620);
+    sfxTone(165, 82.4, 0.38, 'triangle', 0.16, 0.04);
+  },
+  phoenix() {
+    sfxNoise(0.32, 0.28, 'bandpass', 1200, 3800, 1.2);
+    sfxTone(220, 880, 0.36, 'triangle', 0.22);
+    sfxTone(440, 1320, 0.38, 'sine', 0.18, 0.06);
+  },
+  uiSelect() {
+    sfxTone(660, 990, 0.09, 'triangle', 0.13);
+    sfxTone(990, 1320, 0.08, 'sine', 0.09, 0.035);
+  },
+  uiUpgrade(rank) {
+    const f = 520 + rank * 110;
+    sfxTone(f, f * 1.45, 0.12, 'triangle', 0.14);
+    sfxTone(f * 1.5, f * 2, 0.12, 'sine', 0.10, 0.05);
+  },
+};
+
 // --- Meta Progression & Skill Tree ---
 const SKILLS = [
   { id: 'vitality', name: 'Ashen Heart', desc: '+20 Max HP per rank', max: 4, costs: [20, 45, 80, 125] },
@@ -598,11 +817,14 @@ function initBloom() {
 const GEO = {};
 const MAT = {};
 let roomGroup, entityGroup, fxGroup;
-let playerGroup, bladePivot, slashArcMesh, playerRingMesh;
+let playerGroup, bladePivot, slashArcMesh, playerRingMesh, playerFlashMeshes = [];
 let doorMeshes = {}, brazierFlames = [];
 let ambientPoints, ambientPos;
 const MAX_BURST = 240;
 let burstPoints, burstPos, burstCol, burstVel, burstLife, burstMaxLife, burstCursor = 0;
+let impactLight = null;
+const MAX_SHOCKWAVES = 14;
+let shockwaves = [], shockCursor = 0;
 
 // Dynamic room entities
 let pillars = [], traps = [], urns = [], pickups = [], enemies = [], projectiles = [], telegraphs = [];
@@ -619,6 +841,9 @@ let statsTab = 'leaderboard';
 let toastTimer = 0;
 let camBasePos = new THREE.Vector3(), camBaseTarget = new THREE.Vector3();
 let camLeadX = 0, camLeadZ = 0;
+let camTrauma = 0, camKickX = 0, camKickZ = 0, hitStop = 0;
+let screenFlash = { alpha: 0, decay: 6, color: PALETTE.red, mode: 'vignette', dirty: false };
+let lastShownScore = -1, scorePopTimer = 0;
 let aimWorld = new THREE.Vector3(1, 0, 0), useMouseAim = false;
 let hasSavedRun = false;
 let runSeedCounter = 1;
@@ -806,7 +1031,8 @@ function build() {
   MAT.playerCloak = new THREE.MeshStandardMaterial({ color: mixCol(PALETTE.accent, PALETTE.background, 0.35), roughness: 0.72 });
   MAT.playerVisor = new THREE.MeshStandardMaterial({ color: PALETTE.cyan, emissive: PALETTE.accent, emissiveIntensity: _light ? 0.35 : 1.4 });
   MAT.blade = new THREE.MeshStandardMaterial({ color: PALETTE.yellow, emissive: PALETTE.orange, emissiveIntensity: _light ? 0.35 : 1.25, metalness: 0.4, roughness: 0.2 });
-  MAT.slashArc = new THREE.MeshBasicMaterial({ color: PALETTE.accent, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+  MAT.slashArc = new THREE.MeshBasicMaterial({ color: PALETTE.accent, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+  MAT.slashCritArc = new THREE.MeshBasicMaterial({ color: shade(PALETTE.yellow, '#ffffff', 0.45), transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
   MAT.wave = new THREE.MeshBasicMaterial({ color: PALETTE.orange, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
   MAT.playerRing = new THREE.MeshBasicMaterial({ color: PALETTE.accent, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
 
@@ -817,7 +1043,9 @@ function build() {
   MAT.boss = new THREE.MeshStandardMaterial({ color: mixCol(PALETTE.red, PALETTE.background, 0.25), roughness: 0.42, metalness: 0.35 });
   MAT.bossGlow = new THREE.MeshStandardMaterial({ color: PALETTE.orange, emissive: PALETTE.red, emissiveIntensity: _light ? 0.35 : 1.45 });
   MAT.enemyEye = new THREE.MeshBasicMaterial({ color: PALETTE.yellow });
-  MAT.hitFlash = new THREE.MeshBasicMaterial({ color: PALETTE.foreground });
+  MAT.hitFlash = new THREE.MeshBasicMaterial({ color: shade(PALETTE.foreground, '#ffffff', _light ? 0.92 : 0.86) });
+  MAT.critFlash = new THREE.MeshBasicMaterial({ color: shade(PALETTE.yellow, '#ffffff', _light ? 0.52 : 0.68) });
+  MAT.playerHurtFlash = new THREE.MeshBasicMaterial({ color: shade(PALETTE.red, '#ffffff', 0.42) });
   MAT.chillTint = new THREE.MeshStandardMaterial({ color: PALETTE.cyan, emissive: PALETTE.blue, emissiveIntensity: _light ? 0.2 : 0.7 });
 
   MAT.enemyOrb = new THREE.MeshStandardMaterial({ color: PALETTE.magenta, emissive: PALETTE.red, emissiveIntensity: _light ? 0.35 : 1.45 });
@@ -950,6 +1178,7 @@ function build() {
 
   // Build Sculpted Player (Ashen Knight)
   playerGroup = new THREE.Group();
+  playerFlashMeshes = [];
   const cloakProfile = [
     new THREE.Vector2(0.01, 0), new THREE.Vector2(0.56, 0.02), new THREE.Vector2(0.46, 0.65),
     new THREE.Vector2(0.38, 1.1), new THREE.Vector2(0.28, 1.25),
@@ -957,11 +1186,13 @@ function build() {
   const cloak = new THREE.Mesh(new THREE.LatheGeometry(cloakProfile, 10), MAT.playerCloak);
   cloak.castShadow = true;
   playerGroup.add(cloak);
+  playerFlashMeshes.push({ mesh: cloak, baseMat: MAT.playerCloak });
 
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.62, 8), MAT.playerArmor);
   torso.position.y = 0.88;
   torso.castShadow = true;
   playerGroup.add(torso);
+  playerFlashMeshes.push({ mesh: torso, baseMat: MAT.playerArmor });
 
   // Pauldrons
   for (const s of [-1, 1]) {
@@ -970,15 +1201,18 @@ function build() {
     pld.scale.set(1.0, 0.75, 1.15);
     pld.castShadow = true;
     playerGroup.add(pld);
+    playerFlashMeshes.push({ mesh: pld, baseMat: MAT.playerArmor });
   }
   // Hooded Helm & Glowing Visor
   const head = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 1), MAT.playerArmor);
   head.position.y = 1.48;
   head.castShadow = true;
   playerGroup.add(head);
+  playerFlashMeshes.push({ mesh: head, baseMat: MAT.playerArmor });
   const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.24), MAT.playerVisor);
   visor.position.set(0, 1.48, 0.24);
   playerGroup.add(visor);
+  playerFlashMeshes.push({ mesh: visor, baseMat: MAT.playerVisor });
 
   // Ember Blade Pivot
   bladePivot = new THREE.Group();
@@ -1011,6 +1245,22 @@ function build() {
   fxGroup.add(slashArcMesh);
 
   scene.add(playerGroup);
+
+  // Dynamic impact flash PointLight (decay: 0 for responsive physical lighting)
+  impactLight = new THREE.PointLight(PALETTE.orange, 0, 13, 0);
+  impactLight.position.set(0, 1.8, 0);
+  scene.add(impactLight);
+
+  // Pooled 3D impact shockwave rings (materials created once)
+  shockwaves = [];
+  for (let i = 0; i < MAX_SHOCKWAVES; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: PALETTE.yellow, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const mesh = new THREE.Mesh(GEO.ring, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.visible = false;
+    fxGroup.add(mesh);
+    shockwaves.push({ mesh, mat, life: 0, maxLife: 0.2, startR: 0.3, endR: 2.0 });
+  }
 
   // Ambient Drifting Ash Particles
   const ambCount = 110;
@@ -1094,7 +1344,7 @@ function resized() {
   if (composer) composer.setSize(innerWidth, innerHeight);
 }
 
-// --- Particle Helpers ---
+// --- Particle & Impact Juice Helpers ---
 function emitBurst(x, y, z, colorHex, count = 12, speed = 5.5, life = 0.45) {
   const c = col(colorHex);
   for (let i = 0; i < count; i++) {
@@ -1116,6 +1366,45 @@ function emitBurst(x, y, z, colorHex, count = 12, speed = 5.5, life = 0.45) {
   }
   burstPoints.geometry.attributes.position.needsUpdate = true;
   burstPoints.geometry.attributes.color.needsUpdate = true;
+}
+
+function spawnShockwave(x, y, z, colorHex, startR = 0.35, endR = 2.4, duration = 0.22) {
+  if (!shockwaves.length) return;
+  const sw = shockwaves[shockCursor];
+  shockCursor = (shockCursor + 1) % MAX_SHOCKWAVES;
+  sw.mat.color.set(colorHex);
+  sw.mat.opacity = _light ? 0.82 : 0.95;
+  sw.mesh.position.set(x, y, z);
+  sw.mesh.scale.setScalar(startR);
+  sw.mesh.visible = true;
+  sw.startR = startR;
+  sw.endR = endR;
+  sw.life = duration;
+  sw.maxLife = duration;
+}
+
+function addPunch({
+  trauma = 0, shakeAmt = 0, kickX = 0, kickZ = 0, stop = 0,
+  flashColor = null, flashAlpha = 0, flashDecay = 6.5, flashMode = 'vignette',
+  lightX = null, lightZ = null, lightColor = null, lightIntensity = 0,
+} = {}) {
+  if (trauma > 0) camTrauma = Math.min(1.25, Math.max(camTrauma, trauma) + trauma * 0.28);
+  if (shakeAmt > 0) shake = Math.max(shake, shakeAmt);
+  camKickX = THREE.MathUtils.clamp(camKickX + kickX, -1.1, 1.1);
+  camKickZ = THREE.MathUtils.clamp(camKickZ + kickZ, -1.1, 1.1);
+  if (stop > 0) hitStop = Math.min(0.095, Math.max(hitStop, stop));
+  if (flashColor && flashAlpha > 0 && flashAlpha >= screenFlash.alpha * 0.65) {
+    screenFlash.color = flashColor;
+    screenFlash.alpha = Math.min(0.85, flashAlpha);
+    screenFlash.decay = flashDecay;
+    screenFlash.mode = flashMode;
+    screenFlash.dirty = true;
+  }
+  if (impactLight && lightIntensity > 0 && lightX !== null && lightZ !== null) {
+    impactLight.position.set(lightX, 1.75, lightZ);
+    if (lightColor) impactLight.color.set(lightColor);
+    impactLight.intensity = Math.max(impactLight.intensity, lightIntensity);
+  }
 }
 
 function showToast(msg, duration = 2.0) {
@@ -1279,12 +1568,14 @@ function clearGroup(g) { while (g.children.length) g.remove(g.children[0]); }
 
 function makeEnemyMesh(kind) {
   const g = new THREE.Group();
+  const flashMeshes = [];
+  const reg = (mesh, baseMat, isBody = true) => { flashMeshes.push({ mesh, baseMat, isBody }); return mesh; };
   let bodyMat, radius = 0.55;
   if (kind === 'stalker') {
     bodyMat = MAT.stalker;
-    const body = new THREE.Mesh(GEO.stalkerBody, bodyMat);
+    const body = reg(new THREE.Mesh(GEO.stalkerBody, bodyMat), bodyMat, true);
     body.position.y = 0.65; body.castShadow = true; g.add(body);
-    const head = new THREE.Mesh(GEO.stalkerHead, bodyMat);
+    const head = reg(new THREE.Mesh(GEO.stalkerHead, bodyMat), bodyMat, true);
     head.position.set(0, 1.32, 0.12); head.castShadow = true; g.add(head);
     for (const s of [-1, 1]) {
       const eye = new THREE.Mesh(GEO.enemyEye, MAT.enemyEye);
@@ -1293,18 +1584,18 @@ function makeEnemyMesh(kind) {
     radius = 0.55;
   } else if (kind === 'cultist') {
     bodyMat = MAT.cultist;
-    const body = new THREE.Mesh(GEO.cultistBody, bodyMat);
+    const body = reg(new THREE.Mesh(GEO.cultistBody, bodyMat), bodyMat, true);
     body.position.y = 0.78; body.castShadow = true; g.add(body);
-    const halo = new THREE.Mesh(GEO.cultistHalo, MAT.cultistGlow);
+    const halo = reg(new THREE.Mesh(GEO.cultistHalo, MAT.cultistGlow), MAT.cultistGlow, false);
     halo.position.y = 1.68; halo.rotation.x = Math.PI / 2; g.add(halo);
     g.userData.halo = halo;
     radius = 0.58;
   } else if (kind === 'brute') {
     bodyMat = MAT.brute;
-    const body = new THREE.Mesh(GEO.bruteBody, bodyMat);
+    const body = reg(new THREE.Mesh(GEO.bruteBody, bodyMat), bodyMat, true);
     body.position.y = 0.78; body.castShadow = true; g.add(body);
     for (const s of [-1, 1]) {
-      const horn = new THREE.Mesh(GEO.bruteHorn, MAT.bossGlow);
+      const horn = reg(new THREE.Mesh(GEO.bruteHorn, MAT.bossGlow), MAT.bossGlow, false);
       horn.position.set(s * 0.45, 1.55, 0.1);
       horn.rotation.z = -s * 0.45;
       g.add(horn);
@@ -1312,15 +1603,15 @@ function makeEnemyMesh(kind) {
     radius = 0.78;
   } else { // boss
     bodyMat = MAT.boss;
-    const body = new THREE.Mesh(GEO.bossBody, bodyMat);
+    const body = reg(new THREE.Mesh(GEO.bossBody, bodyMat), bodyMat, true);
     body.position.y = 1.25; body.castShadow = true; g.add(body);
-    const crown = new THREE.Mesh(GEO.bossCrown, MAT.bossGlow);
+    const crown = reg(new THREE.Mesh(GEO.bossCrown, MAT.bossGlow), MAT.bossGlow, false);
     crown.position.y = 2.55; crown.rotation.x = Math.PI / 2; g.add(crown);
     const orbit = new THREE.Group();
     orbit.position.y = 1.45;
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2;
-      const cr = new THREE.Mesh(GEO.bossCrystal, MAT.bossGlow);
+      const cr = reg(new THREE.Mesh(GEO.bossCrystal, MAT.bossGlow), MAT.bossGlow, false);
       cr.position.set(Math.cos(a) * 1.65, 0, Math.sin(a) * 1.65);
       orbit.add(cr);
     }
@@ -1337,6 +1628,7 @@ function makeEnemyMesh(kind) {
   g.add(ring);
   g.userData.warnRing = ring;
   g.userData.baseMat = bodyMat;
+  g.userData.flashMeshes = flashMeshes;
 
   // Compact floating HP bar (non-boss enemies, shown when damaged)
   if (kind !== 'boss') {
@@ -1374,7 +1666,7 @@ function spawnEnemy(kind, x, z, hpScale = 1) {
     dmg: Math.round(spec.dmg * (1 + (f - 1) * 0.18)),
     xp: spec.xp, scoreVal: spec.score, ashVal: spec.ash,
     state: 'spawn', timer: kind === 'boss' ? 1.0 : 0.75, cd: kind === 'boss' ? 1.5 : 0.9 + random() * 0.8,
-    flash: 0, chill: 0, aimX: 0, aimZ: 1,
+    flash: 0, flashCrit: false, hitPunch: 0, chill: 0, aimX: 0, aimZ: 1,
     laserMesh: null, attackIdx: 0,
   };
   if (kind === 'cultist') {
@@ -1613,7 +1905,9 @@ function enterRoom(key, entryDir = null) {
       const bz = Math.abs(p.z) > 2 ? -Math.sign(p.z) * 2.2 : 0;
       spawnEnemy('boss', bx, bz, 1);
       showToast(`${BOSS_NAMES[Math.min(run.floor - 1, BOSS_NAMES.length - 1)]} AWAKENS`, 2.6);
-      sound(110, 0.45, 'sawtooth', 55, 0.22);
+      sfx.bossAwaken();
+      addPunch({ trauma: 0.65, shakeAmt: 0.45, lightX: bx, lightZ: bz, lightColor: PALETTE.red, lightIntensity: 4.0 });
+      spawnShockwave(bx, 0.14, bz, PALETTE.red, 0.8, 5.2, 0.45);
     } else if (room.type === 'combat') {
       const count = 3 + Math.min(4, run.floor + Math.floor(random() * 2));
       for (let i = 0; i < count; i++) {
@@ -1749,7 +2043,7 @@ function selectChoice(idx) {
   activeModal = null;
   $('choice-modal').classList.remove('show');
   ch.apply();
-  sound(660, 0.14, 'triangle', 990, 0.14);
+  sfx.uiSelect();
   updateHud();
   saveRunState();
 }
@@ -1791,7 +2085,8 @@ function triggerShrineModal() {
       apply: () => {
         p.hp = Math.max(10, Math.round(p.hp * 0.8));
         p.dmgBonus += 0.30;
-        shake = 0.25;
+        addPunch({ trauma: 0.55, shakeAmt: 0.38, flashColor: PALETTE.red, flashAlpha: 0.38, flashDecay: 5.5, lightX: p.x, lightZ: p.z, lightColor: PALETTE.red, lightIntensity: 3.5 });
+        spawnShockwave(p.x, 0.15, p.z, PALETTE.red, 0.4, 3.2, 0.3);
         showToast('Cinder Oath sealed: +30% Damage!', 2.2);
         emitBurst(p.x, 1.0, p.z, PALETTE.red, 22, 6, 0.5);
       },
@@ -1844,7 +2139,7 @@ function renderSkillTree() {
       meta.ashShards -= cost;
       meta.skills[sk.id] = rank + 1;
       saveMeta();
-      sound(520 + rank * 110, 0.16, 'triangle', 880 + rank * 120, 0.14);
+      sfx.uiUpgrade(rank);
       renderSkillTree();
       updateTitleMeta();
       updateHud();
@@ -1979,7 +2274,7 @@ function reset() {
       atkCd: 0, combo: 0, comboTimer: 0,
       slashAnim: 0, slashDir: 1,
       dashCd: 0, dashTimer: 0, dashDx: 1, dashDz: 0,
-      invuln: 0, hurtFlash: 0,
+      invuln: 0, hurtFlash: 0, squash: 0, bufSlash: 0, bufDash: 0,
     };
     enterRoom(run.curKey, null);
   } else {
@@ -2010,10 +2305,15 @@ function reset() {
       atkCd: 0, combo: 0, comboTimer: 0,
       slashAnim: 0, slashDir: 1,
       dashCd: 0, dashTimer: 0, dashDx: 1, dashDz: 0,
-      invuln: 0.4, hurtFlash: 0,
+      invuln: 0.4, hurtFlash: 0, squash: 0, bufSlash: 0, bufDash: 0,
     };
     enterRoom('0,0', null);
   }
+  camTrauma = 0; camKickX = 0; camKickZ = 0; hitStop = 0;
+  screenFlash.alpha = 0; screenFlash.dirty = true;
+  lastShownScore = Math.floor(score);
+  if (impactLight) impactLight.intensity = 0;
+  for (const sw of shockwaves) { sw.life = 0; sw.mesh.visible = false; }
   updateHud();
   updateTitleMeta();
 }
@@ -2026,7 +2326,8 @@ function descendNextFloor() {
   p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.25));
   run.rooms = generateFloor(run.floor);
   enterRoom('0,0', null);
-  sound(330, 0.25, 'triangle', 660, 0.16);
+  sfx.descend();
+  addPunch({ trauma: 0.42, shakeAmt: 0.3, flashColor: PALETTE.cyan, flashAlpha: 0.25, flashDecay: 4.5, flashMode: 'pulse' });
   showToast(`Descended to Realm ${ROMAN[Math.min(run.floor - 1, ROMAN.length - 1)] || run.floor}! (+${bonus} pts)`, 2.5);
   saveRunState();
 }
@@ -2044,8 +2345,7 @@ function resolveRoomClear() {
   updateBossBar();
 
   // Triumphant door-unlock chord
-  sound(440, 0.15, 'triangle', 554, 0.13);
-  setTimeout(() => sound(659, 0.22, 'triangle', 880, 0.13), 70);
+  sfx.roomClear();
 
   if (room.type === 'boss') {
     spawnPortal(0, 0);
@@ -2063,15 +2363,32 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
   e.hp -= dmg;
   run.damageDealt = (run.damageDealt || 0) + dmg;
   if (isCrit) run.critsLanded = (run.critsLanded || 0) + 1;
-  e.flash = 0.12;
+  e.flash = isCrit ? 0.17 : 0.13;
+  e.flashCrit = isCrit;
+  e.hitPunch = isCrit ? 1.0 : 0.72;
   if (relicCount('frost') > 0) e.chill = 2.2;
-  const kb = e.kind === 'boss' ? 1.8 : e.kind === 'brute' ? 4.2 : 8.5;
+  const kb = e.kind === 'boss' ? 2.2 : e.kind === 'brute' ? 4.8 : 9.4;
   e.vx += knockX * kb;
   e.vz += knockZ * kb;
 
-  emitBurst(e.x, 0.9, e.z, isCrit ? PALETTE.yellow : PALETTE.orange, isCrit ? 14 : 8, isCrit ? 6.5 : 4.5, 0.35);
-  noise(0.06, 0.14, isCrit ? 2600 : 1500);
-  if (isCrit) sound(880, 0.08, 'triangle', 1320, 0.11);
+  emitBurst(e.x, 0.95, e.z, isCrit ? PALETTE.yellow : PALETTE.orange, isCrit ? 18 : 11, isCrit ? 7.8 : 5.4, isCrit ? 0.42 : 0.34);
+  if (isCrit) emitBurst(e.x, 1.05, e.z, PALETTE.foreground, 8, 9.0, 0.24);
+  spawnShockwave(e.x, 0.16, e.z, isCrit ? PALETTE.yellow : PALETTE.orange, e.radius * 0.45, e.radius * (isCrit ? 2.9 : 2.1), isCrit ? 0.24 : 0.18);
+  sfx.hit(isCrit, e.kind === 'boss', p.combo);
+  addPunch({
+    trauma: isCrit ? 0.56 : 0.34,
+    shakeAmt: isCrit ? 0.36 : 0.20,
+    kickX: knockX * (isCrit ? 0.36 : 0.20),
+    kickZ: knockZ * (isCrit ? 0.36 : 0.20),
+    stop: isCrit ? 0.042 : 0.020,
+    flashColor: isCrit ? PALETTE.yellow : null,
+    flashAlpha: isCrit ? 0.22 : 0,
+    flashDecay: 10,
+    flashMode: 'pulse',
+    lightX: e.x, lightZ: e.z,
+    lightColor: isCrit ? PALETTE.yellow : PALETTE.orange,
+    lightIntensity: isCrit ? 4.6 : 2.8,
+  });
 
   // Chain Spark relic
   if (relicCount('chain') > 0 && !e._chained) {
@@ -2083,9 +2400,11 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
     }
     if (bestE) {
       bestE._chained = true;
+      sfx.chainSpark();
       damageEnemy(bestE, dmg * (0.35 + (relicCount('chain') - 1) * 0.18), 0, 0, false);
       bestE._chained = false;
-      emitBurst((e.x + bestE.x) / 2, 0.9, (e.z + bestE.z) / 2, PALETTE.cyan, 8, 4, 0.25);
+      emitBurst((e.x + bestE.x) / 2, 0.9, (e.z + bestE.z) / 2, PALETTE.cyan, 10, 4.8, 0.28);
+      spawnShockwave(bestE.x, 0.22, bestE.z, PALETTE.cyan, 0.3, 1.8, 0.18);
     }
   }
 
@@ -2098,20 +2417,37 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
   }
 
   if (e.hp <= 0) {
+    const isBoss = e.kind === 'boss';
     entityGroup.remove(e.mesh);
     if (e.laserMesh) fxGroup.remove(e.laserMesh);
-    emitBurst(e.x, 0.85, e.z, e.kind === 'boss' ? PALETTE.yellow : PALETTE.red, e.kind === 'boss' ? 42 : 18, 7, 0.65);
-    noise(0.18, 0.24, 650);
-    shake = Math.max(shake, e.kind === 'boss' ? 0.55 : 0.16);
+    emitBurst(e.x, 0.85, e.z, isBoss ? PALETTE.yellow : PALETTE.red, isBoss ? 52 : 24, isBoss ? 9.2 : 7.5, isBoss ? 0.75 : 0.58);
+    emitBurst(e.x, 1.0, e.z, PALETTE.orange, isBoss ? 26 : 10, 6.2, 0.42);
+    spawnShockwave(e.x, 0.18, e.z, isBoss ? PALETTE.yellow : PALETTE.red, 0.5, isBoss ? 6.4 : 2.9, isBoss ? 0.46 : 0.26);
+    if (isBoss) spawnShockwave(e.x, 0.22, e.z, PALETTE.orange, 0.4, 4.6, 0.34);
+    sfx.kill(isBoss);
+    addPunch({
+      trauma: isBoss ? 1.15 : 0.62,
+      shakeAmt: isBoss ? 0.85 : 0.40,
+      kickX: knockX * (isBoss ? 0.65 : 0.34),
+      kickZ: knockZ * (isBoss ? 0.65 : 0.34),
+      stop: isBoss ? 0.088 : 0.040,
+      flashColor: isBoss ? PALETTE.yellow : PALETTE.orange,
+      flashAlpha: isBoss ? 0.46 : 0.16,
+      flashDecay: isBoss ? 4.2 : 9.5,
+      flashMode: 'pulse',
+      lightX: e.x, lightZ: e.z,
+      lightColor: isBoss ? PALETTE.yellow : PALETTE.red,
+      lightIntensity: isBoss ? 7.0 : 4.2,
+    });
     const st = getStats();
     score += Math.round(e.scoreVal * st.ashMult);
     run.kills += 1;
-    if (e.kind === 'boss') run.bossesSlain = (run.bossesSlain || 0) + 1;
+    if (isBoss) run.bossesSlain = (run.bossesSlain || 0) + 1;
     // Drops
-    const xpOrbs = e.kind === 'boss' ? 6 : 2;
+    const xpOrbs = isBoss ? 6 : 2;
     for (let i = 0; i < xpOrbs; i++) spawnPickup('xp', e.x, e.z, Math.ceil(e.xp / xpOrbs));
     spawnPickup('ash', e.x, e.z, Math.max(1, Math.round(e.ashVal * st.ashMult)));
-    if (random() < (e.kind === 'boss' ? 1.0 : 0.18)) spawnPickup('hp', e.x, e.z, 18);
+    if (random() < (isBoss ? 1.0 : 0.18)) spawnPickup('hp', e.x, e.z, 18);
     // Vampiric Fang heal
     if (relicCount('vamp') > 0) {
       p.hp = Math.min(p.maxHp, p.hp + 6 + (relicCount('vamp') - 1) * 4);
@@ -2127,14 +2463,29 @@ function damagePlayer(rawDmg, srcX, srcZ) {
   const dmg = Math.max(1, Math.round(rawDmg * st.dmgReduce));
   p.hp -= dmg;
   p.invuln = 0.85;
-  p.hurtFlash = 0.22;
-  shake = Math.max(shake, 0.36);
+  p.hurtFlash = 0.24;
+  p.squash = -0.85;
   const dx = p.x - srcX, dz = p.z - srcZ, len = Math.hypot(dx, dz) || 1;
-  p.vx += (dx / len) * 7.5;
-  p.vz += (dz / len) * 7.5;
-  emitBurst(p.x, 1.0, p.z, PALETTE.red, 16, 6, 0.45);
-  noise(0.16, 0.26, 520);
-  sound(160, 0.16, 'sawtooth', 80, 0.16);
+  const nx = dx / len, nz = dz / len;
+  p.vx += nx * 8.2;
+  p.vz += nz * 8.2;
+  emitBurst(p.x, 1.0, p.z, PALETTE.red, 22, 7.0, 0.48);
+  spawnShockwave(p.x, 0.18, p.z, PALETTE.red, 0.4, 3.0, 0.26);
+  sfx.playerHurt();
+  addPunch({
+    trauma: 0.92,
+    shakeAmt: 0.62,
+    kickX: nx * 0.55,
+    kickZ: nz * 0.55,
+    stop: 0.055,
+    flashColor: PALETTE.red,
+    flashAlpha: 0.62,
+    flashDecay: 4.4,
+    flashMode: 'vignette',
+    lightX: p.x, lightZ: p.z,
+    lightColor: PALETTE.red,
+    lightIntensity: 5.0,
+  });
 
   if (p.hp <= 0) {
     // Phoenix Ember revive?
@@ -2142,9 +2493,14 @@ function damagePlayer(rawDmg, srcX, srcZ) {
       p.phoenixUsed = true;
       p.hp = Math.round(p.maxHp * 0.45);
       p.invuln = 1.6;
-      shake = 0.55;
-      emitBurst(p.x, 1.0, p.z, PALETTE.yellow, 45, 9, 0.75);
-      sound(220, 0.4, 'triangle', 880, 0.22);
+      emitBurst(p.x, 1.0, p.z, PALETTE.yellow, 48, 9.5, 0.78);
+      spawnShockwave(p.x, 0.2, p.z, PALETTE.yellow, 0.5, 6.2, 0.45);
+      sfx.phoenix();
+      addPunch({
+        trauma: 1.1, shakeAmt: 0.78, stop: 0.08,
+        flashColor: PALETTE.yellow, flashAlpha: 0.55, flashDecay: 3.8, flashMode: 'pulse',
+        lightX: p.x, lightZ: p.z, lightColor: PALETTE.yellow, lightIntensity: 7.0,
+      });
       showToast('PHOENIX EMBER IGNITED! Revived in flames!', 2.6);
       for (const e of [...enemies]) {
         const d = Math.hypot(e.x - p.x, e.z - p.z);
@@ -2220,17 +2576,29 @@ function performSlash() {
   }
 
   // Visual slash arc
+  const waveMod = relicCount('twin') > 0 ? 2 : 3;
+  const firesWave = ((p.combo + 1) % waveMod === 0 || p.combo === 0);
   slashArcMesh.visible = true;
+  slashArcMesh.material = firesWave ? MAT.slashCritArc : MAT.slashArc;
   slashArcMesh.position.set(p.x, 0.88, p.z);
   slashArcMesh.rotation.z = Math.atan2(-dirZ, dirX);
-  slashArcMesh.scale.setScalar(1.0);
-  MAT.slashArc.opacity = 0.9;
-  noise(0.07, 0.11, 2400);
-  sound(320 + p.combo * 75, 0.08, 'triangle', 170, 0.10);
+  slashArcMesh.scale.setScalar(firesWave ? 1.14 : 1.0);
+  slashArcMesh.material.opacity = 0.95;
+  p.squash = 0.55;
+  sfx.slash(p.combo, firesWave);
+  addPunch({
+    trauma: firesWave ? 0.24 : 0.14,
+    shakeAmt: firesWave ? 0.14 : 0.08,
+    kickX: dirX * (firesWave ? 0.16 : 0.09),
+    kickZ: dirZ * (firesWave ? 0.16 : 0.09),
+    lightX: p.x + dirX * 1.4, lightZ: p.z + dirZ * 1.4,
+    lightColor: firesWave ? PALETTE.yellow : PALETTE.accent,
+    lightIntensity: firesWave ? 2.4 : 1.4,
+  });
 
   // Small forward lunge
-  p.vx += dirX * 3.0;
-  p.vz += dirZ * 3.0;
+  p.vx += dirX * 3.4;
+  p.vz += dirZ * 3.4;
 
   const baseDmg = 19 * st.dmgMult * (p.combo === 0 ? 1.28 : 1.0);
   const range = 3.25;
@@ -2253,8 +2621,10 @@ function performSlash() {
     if (d <= range + u.r) {
       u.broken = true;
       roomGroup.remove(u.mesh);
-      emitBurst(u.x, 0.55, u.z, PALETTE.orange, 12, 5, 0.4);
-      noise(0.09, 0.16, 1100);
+      emitBurst(u.x, 0.55, u.z, PALETTE.orange, 14, 5.6, 0.42);
+      spawnShockwave(u.x, 0.12, u.z, PALETTE.orange, 0.25, 1.5, 0.16);
+      sfx.urnBreak();
+      addPunch({ trauma: 0.24, shakeAmt: 0.14, lightX: u.x, lightZ: u.z, lightColor: PALETTE.orange, lightIntensity: 1.8 });
       score += Math.round(25 * st.ashMult);
       if (random() < 0.55) spawnPickup('xp', u.x, u.z, 8);
       if (random() < 0.35) spawnPickup('ash', u.x, u.z, 2);
@@ -2263,11 +2633,9 @@ function performSlash() {
   }
 
   // 3rd combo hit (or 2nd with Twin Ember) fires piercing Ember Wave!
-  const waveMod = relicCount('twin') > 0 ? 2 : 3;
-  if ((p.combo + 1) % waveMod === 0 || p.combo === 0) {
+  if (firesWave) {
     const waveDmg = 18 * st.dmgMult * (1 + relicCount('twin') * 0.25);
     fireProjectile(true, p.x + dirX * 1.1, p.z + dirZ * 1.1, dirX * 16.5, dirZ * 16.5, waveDmg, 1.0, MAT.wave, true, true);
-    sound(520, 0.12, 'sawtooth', 260, 0.09);
   }
 }
 
@@ -2277,6 +2645,7 @@ function performDash(mx, mz) {
   p.dashCd = st.dashCd;
   p.dashTimer = 0.17;
   p.invuln = Math.max(p.invuln, 0.24);
+  p.squash = 0.72;
   if (mx !== 0 || mz !== 0) {
     const l = Math.hypot(mx, mz);
     p.dashDx = mx / l; p.dashDz = mz / l;
@@ -2284,14 +2653,24 @@ function performDash(mx, mz) {
   } else {
     p.dashDx = Math.sin(p.facing); p.dashDz = Math.cos(p.facing);
   }
-  emitBurst(p.x, 0.7, p.z, PALETTE.accent, 14, 5, 0.35);
-  noise(0.1, 0.14, 1800);
-  sound(480, 0.09, 'sine', 220, 0.09);
+  const hasBlaze = relicCount('blaze') > 0;
+  emitBurst(p.x, 0.7, p.z, PALETTE.accent, 16, 5.5, 0.35);
+  spawnShockwave(p.x, 0.14, p.z, hasBlaze ? PALETTE.magenta : PALETTE.accent, 0.35, hasBlaze ? 3.5 : 1.9, 0.22);
+  sfx.dash(hasBlaze);
+  addPunch({
+    trauma: hasBlaze ? 0.42 : 0.22,
+    shakeAmt: hasBlaze ? 0.25 : 0.12,
+    kickX: -p.dashDx * 0.22,
+    kickZ: -p.dashDz * 0.22,
+    lightX: p.x, lightZ: p.z,
+    lightColor: hasBlaze ? PALETTE.magenta : PALETTE.accent,
+    lightIntensity: hasBlaze ? 3.6 : 1.8,
+  });
 
   // Blazing Trail relic
-  if (relicCount('blaze') > 0) {
+  if (hasBlaze) {
     const bDmg = (22 + (relicCount('blaze') - 1) * 14) * st.dmgMult;
-    emitBurst(p.x, 0.5, p.z, PALETTE.magenta, 20, 6.5, 0.5);
+    emitBurst(p.x, 0.5, p.z, PALETTE.magenta, 24, 7.2, 0.5);
     for (const e of [...enemies]) {
       const d = Math.hypot(e.x - p.x, e.z - p.z);
       if (d < 3.4 + e.radius) damageEnemy(e, bDmg, (e.x - p.x) / (d || 1), (e.z - p.z) / (d || 1), false);
@@ -2304,8 +2683,10 @@ function useFlask() {
   p.flasks -= 1;
   const amt = getStats().healAmt;
   p.hp = Math.min(p.maxHp, p.hp + amt);
-  emitBurst(p.x, 0.9, p.z, PALETTE.green, 20, 4.5, 0.6);
-  sound(520, 0.14, 'sine', 880, 0.14);
+  emitBurst(p.x, 0.9, p.z, PALETTE.green, 22, 4.8, 0.6);
+  spawnShockwave(p.x, 0.15, p.z, PALETTE.green, 0.35, 2.5, 0.3);
+  sfx.flask();
+  addPunch({ flashColor: PALETTE.green, flashAlpha: 0.24, flashDecay: 4.5, flashMode: 'vignette', lightX: p.x, lightZ: p.z, lightColor: PALETTE.green, lightIntensity: 2.6 });
   showToast(`Drank Flask (+${amt} HP)`, 1.4);
   updateHud();
 }
@@ -2340,6 +2721,16 @@ function update(dt) {
 
   run.elapsed = (run.elapsed || 0) + dt;
 
+  // Buffer slash/dash inputs even during micro hit-stop so combat stays razor-responsive
+  p.bufSlash = Math.max(0, p.bufSlash - dt);
+  p.bufDash = Math.max(0, p.bufDash - dt);
+  if (wasPressed('action') || wasClicked(0)) p.bufSlash = 0.13;
+  if (wasPressed('dash') || wasClicked(2)) p.bufDash = 0.13;
+  if (hitStop > 0) {
+    hitStop = Math.max(0, hitStop - dt);
+    return;
+  }
+
   const st = getStats();
   roomTransitionCooldown = Math.max(0, roomTransitionCooldown - dt);
   p.atkCd = Math.max(0, p.atkCd - dt);
@@ -2354,8 +2745,8 @@ function update(dt) {
   const mz = (isHeld('down') ? 1 : 0) - (isHeld('up') ? 1 : 0);
   if (mx !== 0 || mz !== 0) useMouseAim = false;
 
-  if (wasPressed('dash') || wasClicked(2)) performDash(mx, mz);
-  if ((wasPressed('action') || wasClicked(0)) && p.atkCd <= 0) performSlash();
+  if (p.bufDash > 0 && p.dashCd <= 0) { p.bufDash = 0; performDash(mx, mz); }
+  if (p.bufSlash > 0 && p.atkCd <= 0) { p.bufSlash = 0; performSlash(); }
   if (wasPressed('heal')) useFlask();
 
   // Player Movement
@@ -2395,7 +2786,9 @@ function update(dt) {
       p.flasks = Math.min(p.maxFlasks + 2, p.flasks + 1);
       score += Math.round(150 * st.ashMult);
       emitBurst(chestObj.x, 0.9, chestObj.z, PALETTE.yellow, 28, 6.5, 0.6);
-      sound(523, 0.14, 'triangle', 784, 0.15);
+      spawnShockwave(chestObj.x, 0.16, chestObj.z, PALETTE.yellow, 0.4, 3.2, 0.32);
+      sfx.chest();
+      addPunch({ trauma: 0.3, shakeAmt: 0.18, lightX: chestObj.x, lightZ: chestObj.z, lightColor: PALETTE.yellow, lightIntensity: 3.4 });
       triggerRelicModal('TREASURE RELIC', 'Choose a relic from the chest (+1 Flask & +12 Ash Shards)');
     }
   }
@@ -2440,7 +2833,7 @@ function update(dt) {
     else if (cycle < 2.95) { tr.state = 'warn'; tr.base.material = MAT.trapWarn; tr.spikeGroup.position.y = 0.08; }
     else {
       tr.state = 'active'; tr.base.material = MAT.trapWarn; tr.spikeGroup.position.y = 0.65;
-      if (prev !== 'active') noise(0.06, 0.1, 2200);
+      if (prev !== 'active') sfx.spikeSnap();
       if (tr.hitCd <= 0) {
         if (Math.hypot(p.x - tr.x, p.z - tr.z) < tr.r + 0.32) {
           damagePlayer(14, tr.x, tr.z);
@@ -2532,7 +2925,7 @@ function update(dt) {
           if (e.laserMesh) e.laserMesh.visible = false;
           const spd = 9.5 + run.floor * 0.7;
           fireProjectile(false, e.x + e.aimX * 0.6, e.z + e.aimZ * 0.6, e.aimX * spd, e.aimZ * spd, e.dmg, 0.30, MAT.enemyOrb);
-          sound(420, 0.08, 'square', 220, 0.07);
+          sfx.cultistFire();
           e.state = 'chase'; e.cd = Math.max(1.2, 2.0 - run.floor * 0.12);
         }
       }
@@ -2546,9 +2939,10 @@ function update(dt) {
           e.state = 'slam'; e.timer = 0.85;
           const sx = e.x, sz = e.z;
           addTelegraph('circle', sx, sz, 3.1, 0.85, () => {
-            emitBurst(sx, 0.4, sz, PALETTE.orange, 22, 7.5, 0.45);
-            noise(0.18, 0.22, 420);
-            shake = Math.max(shake, 0.25);
+            emitBurst(sx, 0.4, sz, PALETTE.orange, 28, 8.2, 0.48);
+            spawnShockwave(sx, 0.16, sz, PALETTE.orange, 0.5, 3.4, 0.28);
+            sfx.slam(true);
+            addPunch({ trauma: 0.68, shakeAmt: 0.44, lightX: sx, lightZ: sz, lightColor: PALETTE.orange, lightIntensity: 4.5 });
             if (Math.hypot(p.x - sx, p.z - sz) < 3.15) damagePlayer(e.dmg, sx, sz);
           });
         }
@@ -2577,7 +2971,8 @@ function update(dt) {
                 const a = off + (i / count) * Math.PI * 2;
                 fireProjectile(false, e.x + Math.cos(a) * 1.1, e.z + Math.sin(a) * 1.1, Math.cos(a) * spd, Math.sin(a) * spd, e.dmg - 4, 0.34, MAT.bossOrb);
               }
-              sound(260, 0.2, 'sawtooth', 140, 0.14);
+              sfx.slam(false);
+              addPunch({ trauma: 0.42, shakeAmt: 0.26, lightX: e.x, lightZ: e.z, lightColor: PALETTE.orange, lightIntensity: 3.5 });
             };
           } else if (e.attackIdx === 1) {
             // Attack 2: Telegraphed Dash Cleave
@@ -2594,9 +2989,10 @@ function update(dt) {
                 const mx2 = i === 0 ? p.x : THREE.MathUtils.clamp(p.x + (random() * 2 - 1) * 5.8, -HALF_W + 1.8, HALF_W - 1.8);
                 const mz2 = i === 0 ? p.z : THREE.MathUtils.clamp(p.z + (random() * 2 - 1) * 4.2, -HALF_D + 1.5, HALF_D - 1.5);
                 addTelegraph('circle', mx2, mz2, 2.0, 0.95, () => {
-                  emitBurst(mx2, 0.5, mz2, PALETTE.yellow, 20, 7, 0.45);
-                  noise(0.14, 0.18, 480);
-                  shake = Math.max(shake, 0.18);
+                  emitBurst(mx2, 0.5, mz2, PALETTE.yellow, 24, 7.6, 0.48);
+                  spawnShockwave(mx2, 0.16, mz2, PALETTE.yellow, 0.4, 2.4, 0.26);
+                  sfx.slam(false);
+                  addPunch({ trauma: 0.52, shakeAmt: 0.34, lightX: mx2, lightZ: mz2, lightColor: PALETTE.yellow, lightIntensity: 4.0 });
                   if (Math.hypot(p.x - mx2, p.z - mz2) < 2.15) damagePlayer(e.dmg, mx2, mz2);
                 });
               }
@@ -2615,7 +3011,8 @@ function update(dt) {
         if (e.timer <= 0) {
           e.state = 'bossDash'; e.timer = 0.36;
           e.vx = e.aimX * 22; e.vz = e.aimZ * 22;
-          noise(0.14, 0.2, 800);
+          sfx.dash(true);
+          addPunch({ trauma: 0.45, shakeAmt: 0.28, kickX: e.aimX * 0.28, kickZ: e.aimZ * 0.28 });
         }
       } else if (e.state === 'bossDash') {
         e.timer -= dt;
@@ -2640,9 +3037,14 @@ function update(dt) {
     }
     clampToRoom(e, e.radius);
     e.mesh.position.set(e.x, 0, e.z);
-    // Hit flash / chill tint on primary body mesh
-    const body = e.mesh.children[0];
-    if (body) body.material = e.flash > 0 ? MAT.hitFlash : e.chill > 0 ? MAT.chillTint : e.mesh.userData.baseMat;
+    // Full-mesh hit flash (white/gold on crit) & chill tint
+    const fms = e.mesh.userData.flashMeshes;
+    if (fms) {
+      const flashMat = e.flashCrit ? MAT.critFlash : MAT.hitFlash;
+      for (const fm of fms) {
+        fm.mesh.material = e.flash > 0 ? flashMat : (e.chill > 0 && fm.isBody) ? MAT.chillTint : fm.baseMat;
+      }
+    }
   }
 
   // Projectiles
@@ -2703,21 +3105,23 @@ function update(dt) {
       pickups.splice(i, 1);
       if (pk.kind === 'xp') {
         p.xp += pk.amount;
-        sound(740, 0.05, 'sine', 980, 0.06);
+        sfx.pickup('xp');
         if (p.xp >= p.xpNext) {
           p.xp -= p.xpNext;
           p.level += 1;
           p.xpNext = Math.round(p.xpNext * 1.45 + 15);
           p.hp = Math.min(p.maxHp, p.hp + 15);
-          sound(523, 0.14, 'triangle', 1046, 0.16);
+          sfx.levelUp();
+          spawnShockwave(p.x, 0.16, p.z, PALETTE.cyan, 0.4, 3.6, 0.36);
+          addPunch({ trauma: 0.35, shakeAmt: 0.2, flashColor: PALETTE.cyan, flashAlpha: 0.26, flashDecay: 4.5, flashMode: 'pulse', lightX: p.x, lightZ: p.z, lightColor: PALETTE.cyan, lightIntensity: 3.6 });
           triggerRelicModal(`LEVEL ${p.level} ASCENSION`, 'Choose a relic blessing (press 1, 2, or 3)');
         }
       } else if (pk.kind === 'ash') {
         run.runAsh += pk.amount;
-        sound(580, 0.06, 'triangle', 820, 0.07);
+        sfx.pickup('ash');
       } else if (pk.kind === 'hp') {
         p.hp = Math.min(p.maxHp, p.hp + pk.amount);
-        sound(620, 0.09, 'sine', 920, 0.1);
+        sfx.pickup('hp');
         emitBurst(p.x, 0.8, p.z, PALETTE.green, 8, 3.5, 0.35);
       }
     }
@@ -2752,33 +3156,109 @@ function draw(dt) {
     playerGroup.position.y = state === 'playing' ? Math.abs(Math.sin(_visTime * 13)) * Math.min(0.14, speedMag * 0.02) : 0;
     playerGroup.rotation.y = p.facing;
 
+    // Squash & stretch recoil on slash/dash/hurt
+    p.squash = THREE.MathUtils.damp(p.squash || 0, 0, 18, dt);
+    const sq = p.squash;
+    playerGroup.scale.set(1 - sq * 0.18, 1 + sq * 0.22, 1 + sq * 0.14);
+
     // Blade swing animation
     const targetSwing = p.slashAnim > 0 ? p.slashDir * 1.45 : -p.slashDir * 0.55;
     bladePivot.rotation.y = THREE.MathUtils.damp(bladePivot.rotation.y, targetSwing, 28, dt);
 
-    // Slash arc fade
+    // Slash arc fade & pop
     if (slashArcMesh.visible) {
-      MAT.slashArc.opacity = Math.max(0, p.slashAnim / 0.16);
-      slashArcMesh.scale.setScalar(1 + (1 - p.slashAnim / 0.16) * 0.25);
+      const prog = Math.max(0, p.slashAnim / 0.16);
+      slashArcMesh.material.opacity = prog;
+      const baseS = slashArcMesh.material === MAT.slashCritArc ? 1.14 : 1.0;
+      slashArcMesh.scale.setScalar(baseS * (1 + (1 - prog) * 0.32));
       if (p.slashAnim <= 0) slashArcMesh.visible = false;
     }
 
-    // Hurt blink
-    playerGroup.visible = !(p.invuln > 0 && p.dashTimer <= 0 && Math.floor(_visTime * 22) % 2 === 0);
+    // Vivid player hurt flash + invuln blink
+    const hurtFlashing = p.hurtFlash > 0 && (Math.floor(_visTime * 34) % 2 === 0 || p.hurtFlash > 0.14);
+    for (const fm of playerFlashMeshes) {
+      fm.mesh.material = hurtFlashing ? MAT.playerHurtFlash : fm.baseMat;
+    }
+    playerGroup.visible = !(p.invuln > 0 && p.hurtFlash <= 0 && p.dashTimer <= 0 && Math.floor(_visTime * 22) % 2 === 0);
 
-    // Subtle camera lead
+    // Camera lead + punchy squared trauma shake & directional impact kick
     camLeadX = THREE.MathUtils.damp(camLeadX, p.x * 0.08, 5, dt);
     camLeadZ = THREE.MathUtils.damp(camLeadZ, p.z * 0.07, 5, dt);
-    camera.position.set(camBasePos.x + camLeadX, camBasePos.y, camBasePos.z + camLeadZ);
-    camera.lookAt(camBaseTarget.x + camLeadX * 0.5, camBaseTarget.y, camBaseTarget.z + camLeadZ * 0.5);
+    camTrauma = Math.max(0, camTrauma - dt * 2.5);
+    camKickX = THREE.MathUtils.damp(camKickX, 0, 16, dt);
+    camKickZ = THREE.MathUtils.damp(camKickZ, 0, 16, dt);
+    const t2 = camTrauma * camTrauma;
+    const jx = (Math.sin(_visTime * 67.3) + Math.cos(_visTime * 113.1) * 0.5) * t2 * 0.42;
+    const jy = (Math.cos(_visTime * 79.7) + Math.sin(_visTime * 127.9) * 0.5) * t2 * 0.34;
+    const jz = Math.sin(_visTime * 91.1) * t2 * 0.28;
+    camera.position.set(camBasePos.x + camLeadX + camKickX + jx, camBasePos.y + jy, camBasePos.z + camLeadZ + camKickZ + jz);
+    camera.lookAt(camBaseTarget.x + camLeadX * 0.5 + camKickX * 0.45, camBaseTarget.y, camBaseTarget.z + camLeadZ * 0.5 + camKickZ * 0.45);
+    camera.rotation.z += Math.sin(_visTime * 59.3) * t2 * 0.032;
   }
 
-  // Rotate halos, shrine crystal, boss orbiting shards, descent portal, hp bars face camera
+  // Decay dynamic impact light
+  if (impactLight && impactLight.intensity > 0.01) {
+    impactLight.intensity = THREE.MathUtils.damp(impactLight.intensity, 0, 20, dt);
+    if (impactLight.intensity < 0.02) impactLight.intensity = 0;
+  }
+
+  // Update screen edge flash / pulse overlay
+  if (screenFlash.alpha > 0 || screenFlash.dirty) {
+    const el = $('hit-flash');
+    if (screenFlash.alpha > 0.005) {
+      if (screenFlash.dirty) {
+        el.style.background = screenFlash.mode === 'vignette'
+          ? `radial-gradient(circle at 50% 50%, transparent 44%, ${screenFlash.color} 100%)`
+          : `radial-gradient(circle at 50% 50%, color-mix(in srgb, ${screenFlash.color} 38%, transparent) 0%, ${screenFlash.color} 100%)`;
+        screenFlash.dirty = false;
+      }
+      el.style.opacity = screenFlash.alpha.toFixed(3);
+      screenFlash.alpha = Math.max(0, screenFlash.alpha - dt * screenFlash.decay * (0.4 + screenFlash.alpha));
+    } else {
+      screenFlash.alpha = 0;
+      screenFlash.dirty = false;
+      el.style.opacity = '0';
+    }
+  }
+
+  // Score pop animation when points increase
+  const curScore = Math.floor(score);
+  if (curScore > lastShownScore && state === 'playing') {
+    scorePopTimer = 0.14;
+    $('score').classList.add('pop');
+  }
+  lastShownScore = curScore;
+  if (scorePopTimer > 0) {
+    scorePopTimer -= dt;
+    if (scorePopTimer <= 0) $('score').classList.remove('pop');
+  }
+
+  // Animate pooled 3D impact shockwaves
+  for (const sw of shockwaves) {
+    if (sw.life <= 0) continue;
+    sw.life -= dt;
+    if (sw.life <= 0) {
+      sw.mesh.visible = false;
+    } else {
+      const k = 1 - sw.life / sw.maxLife;
+      const ease = 1 - (1 - k) * (1 - k);
+      sw.mesh.scale.setScalar(sw.startR + (sw.endR - sw.startR) * ease);
+      sw.mat.opacity = (1 - k) * (_light ? 0.78 : 0.92);
+    }
+  }
+
+  // Rotate halos, shrine crystal, boss orbiting shards, descent portal, hp bars face camera, enemy hit squash
   for (const e of enemies) {
     if (e.mesh.userData.halo) e.mesh.userData.halo.rotation.z += dt * 2.5;
     if (e.mesh.userData.orbit) e.mesh.userData.orbit.rotation.y += dt * 2.2;
     if (e.mesh.userData.hpWrap && e.mesh.userData.hpWrap.visible) {
       e.mesh.userData.hpWrap.rotation.y = -e.mesh.rotation.y;
+    }
+    if (e.state !== 'spawn') {
+      e.hitPunch = THREE.MathUtils.damp(e.hitPunch || 0, 0, 18, dt);
+      const hp = e.hitPunch;
+      if (hp > 0.004) e.mesh.scale.set(1 + hp * 0.28, 1 - hp * 0.24, 1 + hp * 0.28);
+      else e.mesh.scale.setScalar(1);
     }
   }
   if (shrineObj && !shrineObj.used) {
