@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Ashen Realms</title>
 <meta name="description" content="Procedural ash dungeon roguelite with relics, bosses, and a persistent skill tree">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; user-select: none; }
-  canvas { display: block; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; overscroll-behavior: none; }
+  canvas { display: block; touch-action: none; }
 
   #hud { position: fixed; inset: 14px 18px auto 18px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; pointer-events: none; z-index: 5; }
   .hud-left { display: flex; flex-direction: column; gap: 8px; min-width: 240px; }
@@ -138,6 +138,117 @@
   .stat-box.hi .val { color: var(--accent); }
   .stat-empty { padding: 22px 12px; font-size: 14px; color: color-mix(in srgb, var(--foreground) 60%, var(--background)); }
   .hud-player { font-size: 11px; color: var(--cyan); letter-spacing: 0.5px; }
+  #stats-body { overflow-x: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
+  .screen > div, .modal-box { touch-action: pan-y; }
+  #controls-touch { display: none; }
+  body.touch-mode #controls-kb { display: none; }
+  body.touch-mode #controls-touch { display: block; }
+  body.touch-mode #prompt-hint { pointer-events: auto; cursor: pointer; }
+
+  /* Mobile Touch Controls (hidden on desktop mouse/keyboard) */
+  #touch-top-bar { display: none; gap: 6px; pointer-events: auto; }
+  body.touch-mode #touch-top-bar.active { display: flex; }
+  .tmini { width: 36px; height: 36px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--foreground) 26%, transparent); background: color-mix(in srgb, var(--background) 82%, transparent); color: var(--foreground); display: grid; place-items: center; padding: 0; cursor: pointer; touch-action: none; backdrop-filter: blur(4px); -webkit-tap-highlight-color: transparent; }
+  .tmini:active { transform: scale(0.92); background: color-mix(in srgb, var(--accent) 28%, var(--background)); border-color: var(--accent); }
+  .tmini svg { width: 18px; height: 18px; display: block; }
+
+  #touch-controls { position: fixed; inset: auto 0 0 0; display: none; justify-content: space-between; align-items: flex-end; pointer-events: none; z-index: 12; }
+  body.touch-mode #touch-controls.active { display: flex; }
+
+  #touch-stick-zone { position: relative; width: min(46vw, 220px); height: min(34vh, 200px); min-height: 152px; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
+  #touch-stick-base { position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 44%, transparent); background: color-mix(in srgb, var(--background) 42%, transparent); box-shadow: inset 0 0 18px color-mix(in srgb, var(--accent) 14%, transparent); transition: border-color 0.12s, background 0.12s; pointer-events: none; }
+  #touch-stick-base.engaged { border-color: color-mix(in srgb, var(--accent) 85%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  #touch-stick-knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--foreground) 55%, var(--accent)); background: color-mix(in srgb, var(--accent) 45%, var(--background)); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 40%, transparent); pointer-events: none; }
+
+  #touch-actions { position: relative; width: 176px; height: 168px; margin: 0 max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) 0; pointer-events: none; }
+  .tbtn { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: inherit; font-weight: 700; color: var(--foreground); background: color-mix(in srgb, var(--background) 62%, transparent); border: 2px solid color-mix(in srgb, var(--foreground) 30%, transparent); backdrop-filter: blur(4px); -webkit-tap-highlight-color: transparent; cursor: pointer; padding: 0; transition: transform 0.07s, opacity 0.12s, background 0.12s; }
+  .tbtn:active, .tbtn.pressed { transform: scale(0.91); }
+  .tbtn.dimmed { opacity: 0.44; }
+  .tbtn svg { width: 22px; height: 22px; display: block; }
+  .tbtn span { font-size: 9px; letter-spacing: 0.6px; line-height: 1; }
+
+  #tbtn-slash { right: 4px; bottom: 4px; width: 78px; height: 78px; border-color: color-mix(in srgb, var(--orange) 78%, transparent); background: color-mix(in srgb, var(--orange) 22%, var(--background)); color: var(--orange); box-shadow: 0 0 16px color-mix(in srgb, var(--orange) 24%, transparent); }
+  #tbtn-slash svg { width: 28px; height: 28px; }
+  #tbtn-slash.pressed { background: color-mix(in srgb, var(--orange) 42%, var(--background)); }
+
+  #tbtn-dash { right: 94px; bottom: 14px; width: 60px; height: 60px; border-color: color-mix(in srgb, var(--accent) 75%, transparent); background: color-mix(in srgb, var(--accent) 20%, var(--background)); color: var(--accent); }
+  #tbtn-dash.pressed { background: color-mix(in srgb, var(--accent) 42%, var(--background)); }
+
+  #tbtn-flask { right: 74px; bottom: 88px; width: 54px; height: 54px; border-color: color-mix(in srgb, var(--green) 75%, transparent); background: color-mix(in srgb, var(--green) 18%, var(--background)); color: var(--green); }
+  #tbtn-flask .tbadge { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: var(--green); color: var(--background); font-size: 10px; font-weight: 700; display: grid; place-items: center; box-sizing: border-box; }
+
+  #tbtn-interact { right: 10px; bottom: 96px; width: 56px; height: 56px; border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 24%, var(--background)); color: var(--yellow); box-shadow: 0 0 14px color-mix(in srgb, var(--yellow) 36%, transparent); opacity: 0; pointer-events: none; transform: scale(0.85); }
+  #tbtn-interact.show { opacity: 1; pointer-events: auto; transform: scale(1); }
+
+  body.touch-mode #boss-bar-wrap { bottom: 186px; width: min(360px, 86vw); padding: 7px 12px; }
+  body.touch-mode #prompt-hint { bottom: 186px; font-size: 12px; }
+  body.touch-mode #toast { bottom: 224px; font-size: 12px; max-width: 88vw; white-space: normal; text-align: center; }
+
+  /* Responsive Portrait / Narrow Mobile */
+  @media (max-width: 680px) {
+    #hud { inset: max(8px, env(safe-area-inset-top)) 10px auto 10px; gap: 6px; }
+    .hud-left { min-width: 0; flex: 1 1 auto; max-width: 190px; gap: 5px; }
+    .hud-card { padding: 5px 8px; border-radius: 8px; }
+    .bar-row { font-size: 11px; gap: 5px; margin-bottom: 3px; }
+    .bar-label { width: 28px; }
+    .bar-track { height: 7px; }
+    .bar-val { min-width: 40px; font-size: 10px; }
+    .hud-stats { gap: 4px; font-size: 10px; }
+    .stat-pill { padding: 2px 5px; }
+    #relic-strip { max-width: 190px; gap: 4px; }
+    .relic-badge { font-size: 10px; padding: 2px 6px 2px 4px; }
+    .hud-center { gap: 4px; flex: 0 1 auto; min-width: 0; }
+    .score-box { font-size: 12px; gap: 6px; padding: 4px 8px; white-space: nowrap; }
+    #score { font-size: 14px; }
+    #room-banner { font-size: 9px; letter-spacing: 0.6px; padding: 2px 6px; text-align: center; max-width: 118px; }
+    .hud-right { flex-shrink: 0; gap: 5px; }
+    #minimap-wrap { padding: 5px; border-radius: 8px; }
+    #minimap { gap: 2px; }
+    .mm-cell { width: 9px; height: 7px; }
+    #mm-legend { font-size: 8px; margin-top: 3px; }
+    .screen > div { padding: 20px 18px; max-height: 92vh; overflow-y: auto; }
+    .screen h1 { font-size: 34px; letter-spacing: 2px; margin-bottom: 8px; }
+    .screen p { font-size: 14px; }
+    .modal-box { padding: 18px 16px; }
+    .modal-box h2 { font-size: 22px; }
+    .stats-table { font-size: 12px; }
+    .stats-table th, .stats-table td { padding: 6px 5px; white-space: nowrap; }
+  }
+
+  /* Responsive Short Landscape Mobile */
+  @media (max-height: 460px) {
+    #hud { inset: 6px 10px auto 10px; gap: 8px; }
+    .hud-left { min-width: 168px; max-width: 210px; gap: 4px; }
+    .hud-card { padding: 4px 8px; border-radius: 8px; }
+    .bar-row { font-size: 10px; gap: 5px; margin-bottom: 2px; }
+    .bar-label { width: 28px; }
+    .bar-track { height: 7px; }
+    .bar-val { min-width: 40px; font-size: 10px; }
+    .hud-stats { gap: 4px; font-size: 10px; }
+    .stat-pill { padding: 1px 6px; }
+    .score-box { font-size: 13px; gap: 8px; padding: 3px 10px; }
+    #score { font-size: 15px; }
+    #room-banner { font-size: 10px; padding: 2px 7px; }
+    #minimap-wrap { padding: 5px; border-radius: 8px; }
+    .mm-cell { width: 10px; height: 7px; }
+    #mm-legend { font-size: 8px; margin-top: 2px; }
+    .screen > div { padding: 14px 22px; max-height: 92vh; overflow-y: auto; }
+    .screen h1 { font-size: 30px; margin-bottom: 6px; letter-spacing: 2px; }
+    .screen p { font-size: 13px; margin: 5px 0; }
+    .btn-row { margin-top: 10px; gap: 8px; }
+    .btn { padding: 7px 14px; font-size: 13px; }
+    #touch-stick-zone { width: 170px; height: 144px; min-height: 130px; }
+    #touch-stick-base { width: 98px; height: 98px; left: max(14px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); }
+    #touch-stick-knob { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
+    #touch-actions { width: 156px; height: 142px; margin: 0 max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 0; }
+    #tbtn-slash { width: 68px; height: 68px; }
+    #tbtn-dash { right: 82px; bottom: 10px; width: 52px; height: 52px; }
+    #tbtn-flask { right: 64px; bottom: 74px; width: 48px; height: 48px; }
+    #tbtn-interact { right: 8px; bottom: 82px; width: 50px; height: 50px; }
+    body.touch-mode #boss-bar-wrap { bottom: 12px; width: min(320px, 46vw); padding: 5px 10px; }
+    body.touch-mode #prompt-hint { bottom: 16px; }
+    body.touch-mode #toast { bottom: 56px; }
+  }
 </style>
 <!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
      three.min.js beside the games, since a page opened from a file can load a
@@ -170,6 +281,42 @@
       <div id="minimap"></div>
       <div id="mm-legend">MAP</div>
     </div>
+    <div id="touch-top-bar">
+      <button id="tbtn-tree" class="tmini" type="button" aria-label="Skill Tree">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5L18.2 9.5 12 21.5 5.8 9.5Z"/><path d="M5.8 9.5h12.4"/></svg>
+      </button>
+      <button id="tbtn-stats" class="tmini" type="button" aria-label="Players and Stats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11M10 20V5M16 20V9M22 20H2"/></svg>
+      </button>
+      <button id="tbtn-pause" class="tmini" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="touch-controls">
+  <div id="touch-stick-zone">
+    <div id="touch-stick-base"><div id="touch-stick-knob"></div></div>
+  </div>
+  <div id="touch-actions">
+    <button id="tbtn-interact" class="tbtn" type="button" aria-label="Interact">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/></svg>
+      <span>USE</span>
+    </button>
+    <button id="tbtn-flask" class="tbtn" type="button" aria-label="Drink Flask">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5h5M10.2 3.5v4.2L5.8 15a4 4 0 0 0 3.4 6h5.6a4 4 0 0 0 3.4-6l-4.4-7.3V3.5"/><path d="M12 15v3.5M10.25 16.75h3.5"/></svg>
+      <span>HEAL</span>
+      <span id="tbtn-flask-cnt" class="tbadge">2</span>
+    </button>
+    <button id="tbtn-dash" class="tbtn" type="button" aria-label="Ash Dash">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.8h12.2a2.4 2.4 0 1 0-2-3.7M3 12.8h15.8a2.2 2.2 0 1 1-2 3.2M5 16.8h6.8a2 2 0 1 1-1.6 3.2"/></svg>
+      <span id="tbtn-dash-lbl">DASH</span>
+    </button>
+    <button id="tbtn-slash" class="tbtn" type="button" aria-label="Ember Slash">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4L15 5.5 8 12.5 11.5 16l7-7Z"/><path d="M6.5 11l6.5 6.5M9 15l-4 4"/></svg>
+      <span>SLASH</span>
+    </button>
   </div>
 </div>
 
@@ -183,7 +330,8 @@
 <div id="title" class="screen show"><div>
   <h1>ASHEN REALMS</h1>
   <p>Descend through procedural ash dungeons, claim ancient relics, and slay each realm's boss.</p>
-  <p><span class="key">WASD / Arrows</span> move · <span class="key">Space / Click</span> slash · <span class="key">Shift</span> dash · <span class="key">F</span> flask</p>
+  <p id="controls-kb"><span class="key">WASD / Arrows</span> move · <span class="key">Space / Click</span> slash · <span class="key">Shift</span> dash · <span class="key">F</span> flask</p>
+  <p id="controls-touch"><span class="key">Left Stick</span> move · <span class="key">Slash</span> attack (hold for combo) · <span class="key">Dash</span> evade · <span class="key">Heal</span> flask</p>
   <p id="title-meta" class="dim">Ash Shards: 0 · Permanent upgrades persist across deaths</p>
   <div class="btn-row">
     <button id="btn-play" class="btn" type="button">Enter Dungeon (Space)</button>
@@ -1367,16 +1515,242 @@ function build() {
     });
   }
 
-  // Track mouse movement to decide mouse-aim vs keyboard-aim
-  renderer.domElement.addEventListener('pointermove', () => { if (state === 'playing') useMouseAim = true; });
+  // Track mouse movement to decide mouse-aim vs keyboard-aim (ignore touch pointers)
+  renderer.domElement.addEventListener('pointermove', ev => { if (state === 'playing' && ev.pointerType !== 'touch') useMouseAim = true; });
+  $('help').addEventListener('pointerdown', () => { if (state === 'help') show(_helpFrom); });
+  initTouchControls();
 
   updateTitleMeta();
+}
+
+// --- Mobile Touch Controls (Virtual Joystick + Action Cluster) ---
+const touchInput = {
+  enabled: false,
+  stickId: null,
+  originX: 0,
+  originY: 0,
+  mx: 0,
+  mz: 0,
+  slashId: null,
+  slashHeld: false,
+  slashTap: false,
+  dashTap: false,
+  healTap: false,
+  interactTap: false,
+  nearInteract: false,
+};
+
+function enableTouchMode() {
+  if (touchInput.enabled) return;
+  touchInput.enabled = true;
+  document.body.classList.add('touch-mode');
+}
+
+function resetTouchInput() {
+  touchInput.stickId = null;
+  touchInput.mx = 0;
+  touchInput.mz = 0;
+  touchInput.slashId = null;
+  touchInput.slashHeld = false;
+  touchInput.slashTap = false;
+  touchInput.dashTap = false;
+  touchInput.healTap = false;
+  touchInput.interactTap = false;
+  const base = $('touch-stick-base');
+  const knob = $('touch-stick-knob');
+  if (base) {
+    base.classList.remove('engaged');
+    base.style.left = '';
+    base.style.top = '';
+    base.style.bottom = '';
+  }
+  if (knob) knob.style.transform = 'translate3d(0px, 0px, 0)';
+  for (const id of ['tbtn-slash', 'tbtn-dash', 'tbtn-flask', 'tbtn-interact']) {
+    const el = $(id);
+    if (el) el.classList.remove('pressed');
+  }
+}
+
+function syncTouchUi() {
+  if (!touchInput.enabled) return;
+  const playActive = state === 'playing' && !activeModal && !treeOpen && !statsOpen;
+  const controls = $('touch-controls');
+  const topBar = $('touch-top-bar');
+  const wasActive = controls.classList.contains('active');
+  controls.classList.toggle('active', playActive);
+  topBar.classList.toggle('active', playActive);
+  if (wasActive && !playActive) resetTouchInput();
+  if (!playActive || !p) return;
+
+  const dashBtn = $('tbtn-dash');
+  const dashLbl = $('tbtn-dash-lbl');
+  const dashReady = p.dashCd <= 0;
+  dashBtn.classList.toggle('dimmed', !dashReady);
+  dashLbl.textContent = dashReady ? 'DASH' : `${p.dashCd.toFixed(1)}s`;
+
+  const flaskBtn = $('tbtn-flask');
+  $('tbtn-flask-cnt').textContent = `${p.flasks}`;
+  flaskBtn.classList.toggle('dimmed', p.flasks <= 0 || p.hp >= p.maxHp);
+
+  $('tbtn-interact').classList.toggle('show', !!touchInput.nearInteract);
+}
+
+function initTouchControls() {
+  if (matchMedia('(pointer: coarse)').matches) {
+    enableTouchMode();
+  }
+  addEventListener('pointerdown', ev => {
+    if (ev.pointerType === 'touch') {
+      enableTouchMode();
+      _unlockSound();
+    }
+  }, { passive: true });
+  addEventListener('touchstart', () => {
+    enableTouchMode();
+    _unlockSound();
+  }, { passive: true });
+  addEventListener('keydown', () => {
+    if (touchInput.enabled && matchMedia('(pointer: fine)').matches && !matchMedia('(pointer: coarse)').matches) {
+      touchInput.enabled = false;
+      resetTouchInput();
+      document.body.classList.remove('touch-mode');
+      $('touch-controls').classList.remove('active');
+      $('touch-top-bar').classList.remove('active');
+    }
+  });
+
+  const zone = $('touch-stick-zone');
+  const base = $('touch-stick-base');
+  const knob = $('touch-stick-knob');
+
+  const updateStick = (clientX, clientY) => {
+    const maxR = Math.max(32, base.offsetWidth * 0.36);
+    const dx = clientX - touchInput.originX;
+    const dy = clientY - touchInput.originY;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxR);
+    const ang = dist > 0.001 ? Math.atan2(dy, dx) : 0;
+    const kx = Math.cos(ang) * clamped;
+    const ky = Math.sin(ang) * clamped;
+    knob.style.transform = `translate3d(${kx.toFixed(1)}px, ${ky.toFixed(1)}px, 0)`;
+    const norm = clamped / maxR;
+    if (norm < 0.14) {
+      touchInput.mx = 0;
+      touchInput.mz = 0;
+    } else {
+      const scaled = (norm - 0.14) / 0.86;
+      touchInput.mx = Math.cos(ang) * scaled;
+      touchInput.mz = Math.sin(ang) * scaled;
+      useMouseAim = false;
+    }
+  };
+
+  zone.addEventListener('pointerdown', ev => {
+    if (touchInput.stickId !== null) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    enableTouchMode();
+    _unlockSound();
+    touchInput.stickId = ev.pointerId;
+    try { zone.setPointerCapture(ev.pointerId); } catch {}
+    const zr = zone.getBoundingClientRect();
+    const half = base.offsetWidth / 2;
+    const lx = THREE.MathUtils.clamp(ev.clientX - zr.left, half + 6, zr.width - half - 6);
+    const ly = THREE.MathUtils.clamp(ev.clientY - zr.top, half + 6, zr.height - half - 6);
+    base.style.left = `${lx - half}px`;
+    base.style.top = `${ly - half}px`;
+    base.style.bottom = 'auto';
+    base.classList.add('engaged');
+    touchInput.originX = zr.left + lx;
+    touchInput.originY = zr.top + ly;
+    updateStick(ev.clientX, ev.clientY);
+  });
+
+  zone.addEventListener('pointermove', ev => {
+    if (ev.pointerId !== touchInput.stickId) return;
+    ev.preventDefault();
+    updateStick(ev.clientX, ev.clientY);
+  });
+
+  const endStick = ev => {
+    if (ev.pointerId !== touchInput.stickId) return;
+    touchInput.stickId = null;
+    touchInput.mx = 0;
+    touchInput.mz = 0;
+    base.classList.remove('engaged');
+    base.style.left = '';
+    base.style.top = '';
+    base.style.bottom = '';
+    knob.style.transform = 'translate3d(0px, 0px, 0)';
+  };
+  zone.addEventListener('pointerup', endStick);
+  zone.addEventListener('pointercancel', endStick);
+  zone.addEventListener('lostpointercapture', endStick);
+
+  const slashBtn = $('tbtn-slash');
+  slashBtn.addEventListener('pointerdown', ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    enableTouchMode();
+    _unlockSound();
+    touchInput.slashId = ev.pointerId;
+    touchInput.slashHeld = true;
+    touchInput.slashTap = true;
+    useMouseAim = false;
+    slashBtn.classList.add('pressed');
+    try { slashBtn.setPointerCapture(ev.pointerId); } catch {}
+  });
+  const endSlash = ev => {
+    if (ev.pointerId !== touchInput.slashId) return;
+    touchInput.slashId = null;
+    touchInput.slashHeld = false;
+    slashBtn.classList.remove('pressed');
+  };
+  slashBtn.addEventListener('pointerup', endSlash);
+  slashBtn.addEventListener('pointercancel', endSlash);
+  slashBtn.addEventListener('lostpointercapture', endSlash);
+
+  const bindTapBtn = (id, onTap) => {
+    const el = $(id);
+    el.addEventListener('pointerdown', ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      enableTouchMode();
+      _unlockSound();
+      el.classList.add('pressed');
+      onTap();
+    });
+    const clear = () => el.classList.remove('pressed');
+    el.addEventListener('pointerup', clear);
+    el.addEventListener('pointercancel', clear);
+    el.addEventListener('pointerleave', clear);
+  };
+
+  bindTapBtn('tbtn-dash', () => { touchInput.dashTap = true; });
+  bindTapBtn('tbtn-flask', () => { touchInput.healTap = true; });
+  bindTapBtn('tbtn-interact', () => { touchInput.interactTap = true; });
+  bindTapBtn('tbtn-pause', () => { if (state === 'playing') show('paused'); });
+  bindTapBtn('tbtn-tree', () => { if (state === 'playing') toggleTree(true); });
+  bindTapBtn('tbtn-stats', () => { if (state === 'playing') toggleStats(true); });
+  $('prompt-hint').addEventListener('pointerdown', ev => {
+    if (!touchInput.enabled) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    touchInput.interactTap = true;
+  });
+
+  addEventListener('blur', resetTouchInput);
 }
 
 function resized() {
   fitCamera(HALF_W * 2 + 3.4, HALF_D * 2 + 3.4, { tilt: 1.06, target: [0, 0, 0.2], margin: 0.91 });
   camBasePos.copy(camera.position);
   camBaseTarget.set(0, 0, 0.2);
+  const camDist = camera.position.distanceTo(camBaseTarget);
+  scene.fog.near = Math.max(38, camDist + 16);
+  scene.fog.far = Math.max(85, camDist + 62);
+  camera.far = Math.max(180, camDist + 120);
+  camera.updateProjectionMatrix();
   if (composer) composer.setSize(innerWidth, innerHeight);
 }
 
@@ -2771,8 +3145,10 @@ function update(dt) {
   // Buffer slash/dash inputs even during micro hit-stop so combat stays razor-responsive
   p.bufSlash = Math.max(0, p.bufSlash - dt);
   p.bufDash = Math.max(0, p.bufDash - dt);
-  if (wasPressed('action') || wasClicked(0)) p.bufSlash = 0.13;
-  if (wasPressed('dash') || wasClicked(2)) p.bufDash = 0.13;
+  if (wasPressed('action') || wasClicked(0) || touchInput.slashTap || (touchInput.slashHeld && p.atkCd <= 0)) p.bufSlash = 0.13;
+  if (wasPressed('dash') || wasClicked(2) || touchInput.dashTap) p.bufDash = 0.13;
+  touchInput.slashTap = false;
+  touchInput.dashTap = false;
   if (hitStop > 0) {
     hitStop = Math.max(0, hitStop - dt);
     return;
@@ -2787,14 +3163,16 @@ function update(dt) {
   p.slashAnim = Math.max(0, p.slashAnim - dt);
   if (p.comboTimer > 0) { p.comboTimer -= dt; if (p.comboTimer <= 0) p.combo = 0; }
 
-  // Input
-  const mx = (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0);
-  const mz = (isHeld('down') ? 1 : 0) - (isHeld('up') ? 1 : 0);
+  // Input (Keyboard + Mobile Touch Virtual Joystick)
+  const kmx = (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0);
+  const kmz = (isHeld('down') ? 1 : 0) - (isHeld('up') ? 1 : 0);
+  const mx = (kmx !== 0 || kmz !== 0) ? kmx : touchInput.mx;
+  const mz = (kmx !== 0 || kmz !== 0) ? kmz : touchInput.mz;
   if (mx !== 0 || mz !== 0) useMouseAim = false;
 
   if (p.bufDash > 0 && p.dashCd <= 0) { p.bufDash = 0; performDash(mx, mz); }
   if (p.bufSlash > 0 && p.atkCd <= 0) { p.bufSlash = 0; performSlash(); }
-  if (wasPressed('heal')) useFlask();
+  if (wasPressed('heal') || touchInput.healTap) { touchInput.healTap = false; useFlask(); }
 
   // Player Movement
   if (p.dashTimer > 0) {
@@ -2806,8 +3184,9 @@ function update(dt) {
     let tx = 0, tz = 0;
     if (mx !== 0 || mz !== 0) {
       const len = Math.hypot(mx, mz);
-      tx = (mx / len) * st.moveSpeed;
-      tz = (mz / len) * st.moveSpeed;
+      const scale = Math.min(1, len);
+      tx = (mx / len) * st.moveSpeed * scale;
+      tz = (mz / len) * st.moveSpeed * scale;
       if (!useMouseAim) p.facing = Math.atan2(tx, tz);
     }
     p.vx = THREE.MathUtils.damp(p.vx, tx, 14, dt);
@@ -2819,10 +3198,11 @@ function update(dt) {
 
   // Interactive Objects (Chest, Shrine, Descent Portal) + Prompt Hint
   let hint = '';
-  const interact = wasPressed('interact');
+  const interact = wasPressed('interact') || touchInput.interactTap;
+  touchInput.interactTap = false;
   if (chestObj && !chestObj.opened) {
     const d = Math.hypot(p.x - chestObj.x, p.z - chestObj.z);
-    if (d < 2.2) hint = 'Press [E] or touch Chest to claim Relic';
+    if (d < 2.2) hint = touchInput.enabled ? 'Tap USE or touch Chest to claim Relic' : 'Press [E] or touch Chest to claim Relic';
     if (d < 1.35 || (d < 2.2 && interact)) {
       chestObj.opened = true;
       chestObj.lid.rotation.x = -1.1;
@@ -2841,14 +3221,17 @@ function update(dt) {
   }
   if (shrineObj && !shrineObj.used) {
     const d = Math.hypot(p.x - shrineObj.x, p.z - shrineObj.z);
-    if (d < 2.3) hint = 'Press [E] to commune with Ancient Ash Shrine';
+    if (d < 2.3) hint = touchInput.enabled ? 'Tap USE to commune with Ancient Ash Shrine' : 'Press [E] to commune with Ancient Ash Shrine';
     if (d < 2.3 && interact) triggerShrineModal();
   }
   if (portalObj) {
     const d = Math.hypot(p.x - portalObj.x, p.z - portalObj.z);
-    if (d < 2.4) hint = `Press [E] or step in to descend to Realm ${ROMAN[Math.min(run.floor, ROMAN.length - 1)] || run.floor + 1}`;
+    if (d < 2.4) hint = touchInput.enabled
+      ? `Tap USE or step in to descend to Realm ${ROMAN[Math.min(run.floor, ROMAN.length - 1)] || run.floor + 1}`
+      : `Press [E] or step in to descend to Realm ${ROMAN[Math.min(run.floor, ROMAN.length - 1)] || run.floor + 1}`;
     if (d < 1.15 || (d < 2.4 && interact)) { descendNextFloor(); return; }
   }
+  touchInput.nearInteract = !!hint;
   const ph = $('prompt-hint');
   if (hint && !activeModal) { ph.textContent = hint; ph.classList.add('show'); }
   else ph.classList.remove('show');
@@ -3181,6 +3564,7 @@ function update(dt) {
 let _visTime = 0;
 function draw(dt) {
   _visTime += dt;
+  syncTouchUi();
 
   // Toast fade
   if (toastTimer > 0) {
