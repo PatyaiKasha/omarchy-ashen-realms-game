@@ -29,8 +29,9 @@
   .stat-pill.flask strong { color: var(--green); }
 
   #relic-strip { display: flex; gap: 6px; flex-wrap: wrap; max-width: 300px; }
-  .relic-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 3px 7px; border-radius: 6px; background: color-mix(in srgb, var(--background) 86%, var(--accent)); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--foreground); }
-  .relic-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .relic-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 3px 8px 3px 5px; border-radius: 6px; background: color-mix(in srgb, var(--background) 86%, var(--accent)); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--foreground); }
+  .relic-ico { width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .relic-ico svg { width: 100%; height: 100%; display: block; }
 
   .hud-center { display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .score-box { display: flex; align-items: baseline; gap: 14px; font-size: 18px; padding: 6px 16px; border-radius: 10px; background: color-mix(in srgb, var(--background) 78%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 15%, transparent); }
@@ -89,21 +90,32 @@
   .modal-sub { font-size: 14px; color: color-mix(in srgb, var(--foreground) 72%, var(--background)); margin-bottom: 16px; }
   .choice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
   @media (max-width: 640px) { .choice-grid { grid-template-columns: 1fr; } }
-  .choice-card { text-align: left; padding: 14px; border-radius: 10px; background: color-mix(in srgb, var(--foreground) 7%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent); cursor: pointer; display: flex; flex-direction: column; gap: 6px; color: var(--foreground); font: inherit; transition: border-color 0.12s, transform 0.1s; }
-  .choice-card:hover { border-color: var(--accent); transform: translateY(-2px); background: color-mix(in srgb, var(--accent) 14%, var(--background)); }
-  .choice-key { font-size: 11px; color: var(--accent); font-weight: 700; letter-spacing: 1px; }
-  .choice-title { font-size: 16px; font-weight: 700; color: var(--foreground); }
+  .choice-card { text-align: left; padding: 14px; border-radius: 10px; background: color-mix(in srgb, var(--foreground) 7%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent); cursor: pointer; display: flex; flex-direction: column; gap: 8px; color: var(--foreground); font: inherit; transition: border-color 0.12s, transform 0.1s; }
+  .choice-card:hover { border-color: var(--choice-color, var(--accent)); transform: translateY(-2px); background: color-mix(in srgb, var(--choice-color, var(--accent)) 14%, var(--background)); }
+  .choice-head { display: flex; align-items: center; gap: 10px; }
+  .choice-icon { width: 38px; height: 38px; border-radius: 9px; flex-shrink: 0; display: grid; place-items: center; color: var(--choice-color, var(--accent)); background: color-mix(in srgb, var(--choice-color, var(--accent)) 16%, var(--background)); border: 1px solid color-mix(in srgb, var(--choice-color, var(--accent)) 45%, transparent); }
+  .choice-icon svg { width: 22px; height: 22px; display: block; }
+  .choice-titles { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .choice-key { font-size: 11px; color: var(--choice-color, var(--accent)); font-weight: 700; letter-spacing: 1px; }
+  .choice-title { font-size: 15px; font-weight: 700; color: var(--foreground); }
   .choice-desc { font-size: 12px; line-height: 1.4; color: color-mix(in srgb, var(--foreground) 78%, var(--background)); }
 
   .tree-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0; text-align: left; }
   @media (max-width: 640px) { .tree-grid { grid-template-columns: 1fr; } }
-  .skill-node { padding: 12px; border-radius: 10px; background: color-mix(in srgb, var(--foreground) 6%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent); display: flex; flex-direction: column; gap: 5px; }
-  .skill-node.unlocked { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+  .skill-node { padding: 12px; border-radius: 10px; background: color-mix(in srgb, var(--foreground) 6%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent); display: flex; flex-direction: column; gap: 8px; }
+  .skill-node.unlocked { border-color: color-mix(in srgb, var(--skill-color, var(--accent)) 55%, transparent); }
   .skill-node.maxed { border-color: var(--green); background: color-mix(in srgb, var(--green) 12%, var(--background)); }
-  .skill-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 700; }
-  .skill-rank { font-size: 12px; color: var(--accent); }
+  .skill-node.locked .skill-icon { opacity: 0.45; filter: saturate(0.45); }
+  .skill-top { display: flex; align-items: center; gap: 10px; }
+  .skill-icon { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center; color: var(--skill-color, var(--accent)); background: color-mix(in srgb, var(--skill-color, var(--accent)) 16%, var(--background)); border: 1px solid color-mix(in srgb, var(--skill-color, var(--accent)) 46%, transparent); transition: box-shadow 0.15s, border-color 0.15s; }
+  .skill-node.unlocked .skill-icon { box-shadow: 0 0 12px color-mix(in srgb, var(--skill-color, var(--accent)) 30%, transparent); }
+  .skill-node.maxed .skill-icon { border-color: var(--green); box-shadow: 0 0 14px color-mix(in srgb, var(--green) 36%, transparent); }
+  .skill-icon svg { width: 23px; height: 23px; display: block; }
+  .skill-head { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
+  .skill-rank { font-size: 12px; color: var(--skill-color, var(--accent)); flex-shrink: 0; }
+  .skill-node.maxed .skill-rank { color: var(--green); }
   .skill-desc { font-size: 12px; color: color-mix(in srgb, var(--foreground) 76%, var(--background)); flex: 1; }
-  .skill-buy { margin-top: 6px; width: 100%; font-size: 12px; padding: 6px 10px; }
+  .skill-buy { margin-top: 2px; width: 100%; font-size: 12px; padding: 6px 10px; }
   .skill-buy:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
 
   .profile-bar { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
@@ -692,24 +704,48 @@ const sfx = {
 };
 
 // --- Meta Progression & Skill Tree ---
+const SKILL_ICONS = {
+  vitality: `<path d="M12 20.5s-7.5-4.7-9-9.4C1.9 7.6 4.4 4.5 7.7 4.5c1.9 0 3.4 1 4.3 2.5.9-1.5 2.4-2.5 4.3-2.5 3.3 0 5.8 3.1 4.7 6.6-1.5 4.7-9 9.4-9 9.4Z" fill="currentColor" fill-opacity="0.18"/><path d="M12 16.2c1.7 0 2.9-1.2 2.9-2.8 0-1.4-1-2.6-2-3.5-.3 1-1 1.6-1.7 2.1-.8.5-1.4 1.2-1.4 2.1 0 1.2 1 2.1 2.2 2.1Z" fill="currentColor" stroke="none"/>`,
+  fury: `<path d="M20 4L15 5.5 8 12.5 11.5 16l7-7Z" fill="currentColor" fill-opacity="0.22"/><path d="M17.5 6.5L10 14M6.5 11l6.5 6.5M9 15l-4 4"/><circle cx="4.5" cy="19.5" r="1.1" fill="currentColor" stroke="none"/><path d="M4.5 7.5A9.5 9.5 0 0 1 13 3.2"/>`,
+  stride: `<path d="M10.5 6h3.8l-.6 6.8 4.8 1.5c1.4.5 2 1.8 2 3.7H8.8v-7l1.7-5Z" fill="currentColor" fill-opacity="0.2"/><path d="M10.2 10.2C7.8 9 6.2 7 5.5 4.8c2.4.7 4.4 2 5.8 3.6M9.6 12.6c-1.8-.9-3.2-2.2-4-3.6M2.5 11h3.2M3.2 14.5h3.2M2.5 18h3.5"/>`,
+  alchemy: `<path d="M9.5 3.5h5M10.2 3.5v4.2L5.8 15a4 4 0 0 0 3.4 6h5.6a4 4 0 0 0 3.4-6l-4.4-7.3V3.5" fill="currentColor" fill-opacity="0.14"/><path d="M7.2 14.2h9.6l.8 1.4a3.1 3.1 0 0 1-2.7 4.6H9.1a3.1 3.1 0 0 1-2.7-4.6Z" fill="currentColor" fill-opacity="0.26" stroke="none"/><path d="M12 15.2v3.6M10.2 17h3.6"/><circle cx="13.8" cy="11.6" r="0.9" fill="currentColor" stroke="none"/>`,
+  greed: `<path d="M12 2.5L18.2 9.5 12 21.5 5.8 9.5Z" fill="currentColor" fill-opacity="0.2"/><path d="M5.8 9.5h12.4M12 2.5L9.5 9.5 12 21.5 14.5 9.5Z"/><path d="M19.5 3.8v2.8M18.1 5.2h2.8M4.5 15.6v2.4M3.3 16.8h2.4"/>`,
+  phoenix: `<path d="M11.4 13.5C8.5 13 5.5 11.6 3.6 9.6c2.2.3 3.6-.1 4.6-.7-2.2-1-4-2.3-5-4.2 3.4.7 6.3 2.6 8 5.6Z" fill="currentColor" fill-opacity="0.22"/><path d="M12.6 13.5c2.9-.5 5.9-1.9 7.8-3.9-2.2.3-3.6-.1-4.6-.7 2.2-1 4-2.3 5-4.2-3.4.7-6.3 2.6-8 5.6Z" fill="currentColor" fill-opacity="0.22"/><path d="M12 4.2c1.4 2.6 1.5 5.4 0 9.1-1.5-3.7-1.4-6.5 0-9.1Z" fill="currentColor" fill-opacity="0.32"/><path d="M12 13.5v7M10.2 15.6L8.6 19.2M13.8 15.6l1.6 3.6"/>`,
+  chain: `<path d="M13.5 2.5L6.5 13H12l-1.5 8.5L17.5 11H12Z" fill="currentColor" fill-opacity="0.24"/><path d="M17.5 5.5L20 4M19 8.5l2.2.4"/>`,
+  vamp: `<path d="M7.2 4.2c0 6.2 2 11.2 5.4 16.3.3-5 1.1-9 3-16.3Z" fill="currentColor" fill-opacity="0.22"/><path d="M17.8 13.5s2.2 2.6 2.2 4.1a2.2 2.2 0 0 1-4.4 0c0-1.5 2.2-4.1 2.2-4.1Z" fill="currentColor" stroke="none"/>`,
+  frost: `<path d="M12 2.5v19M3.8 7.25l16.4 9.5M20.2 7.25l-16.4 9.5"/><path d="M12 8l3.5 2v4L12 16l-3.5-2v-4Z" fill="currentColor" fill-opacity="0.22"/><path d="M10 4.5L12 6.5l2-2M10 19.5l2-2 2 2"/>`,
+  twin: `<path d="M10.5 3.5C16.4 5 19.5 9 19.5 12s-3.1 7-9 8.5c4-3 5-6 5-8.5s-1-5.5-5-8.5Z" fill="currentColor" fill-opacity="0.24"/><path d="M4.5 6.5C8.8 7.8 11 10 11 12s-2.2 4.2-6.5 5.5c2.6-2.2 3.4-4 3.4-5.5s-.8-3.3-3.4-5.5Z" fill="currentColor" fill-opacity="0.24"/>`,
+  ward: `<path d="M12 3l7.2 2.8v5.8c0 4.6-3.1 7.9-7.2 9.6-4.1-1.7-7.2-5-7.2-9.6V5.8Z" fill="currentColor" fill-opacity="0.2"/><path d="M12 6.5v10.8M8.6 10.6L12 13l3.4-2.4"/>`,
+  gale: `<path d="M3 8.8h12.2a2.4 2.4 0 1 0-2-3.7M3 12.8h15.8a2.2 2.2 0 1 1-2 3.2M5 16.8h6.8a2 2 0 1 1-1.6 3.2"/>`,
+  crit: `<circle cx="12" cy="12" r="7.5" stroke-dasharray="3 2.5"/><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z" fill="currentColor" fill-opacity="0.25"/>`,
+  blaze: `<path d="M12.5 2.5c4 4 6.5 7.3 6.5 11.5a7 7 0 0 1-14 0c0-3.2 1.8-5.8 3.8-7.5-.3 2.5.8 3.7 1.8 4.1-.2-3.1.6-5.8 1.9-8.1Z" fill="currentColor" fill-opacity="0.22"/><path d="M12 19a2.8 2.8 0 0 0 2.8-2.8c0-1.8-1.3-3.2-2.6-4.5-.8 1.5-2.6 2.7-2.6 4.5A2.5 2.5 0 0 0 12 19Z" fill="currentColor" stroke="none"/>`,
+  oath: `<path d="M12 3s5.5 6.2 5.5 10.5a5.5 5.5 0 0 1-11 0C6.5 9.2 12 3 12 3Z" fill="currentColor" fill-opacity="0.22"/><path d="M9.5 15l5-5M9.5 10l5 5"/>`,
+  rest: `<path d="M12 20.5s-7-4.5-8.5-9C2.5 8 4.8 5 8 5c1.8 0 3.2.9 4 2.3.8-1.4 2.2-2.3 4-2.3 3.2 0 5.5 3 4.5 6.5-1.5 4.5-8.5 9-8.5 9Z" fill="currentColor" fill-opacity="0.18"/><path d="M12 10.5v5M9.5 13h5"/>`,
+  fortune: `<path d="M2.8 12S6.5 6.5 12 6.5 21.2 12 21.2 12 17.5 17.5 12 17.5 2.8 12 2.8 12Z" fill="currentColor" fill-opacity="0.16"/><path d="M12 9.2l2.8 2.8-2.8 2.8L9.2 12Z" fill="currentColor"/>`,
+};
+function skillIconSvg(id) {
+  const body = SKILL_ICONS[id] || SKILL_ICONS.greed;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}
+
 const SKILLS = [
-  { id: 'vitality', name: 'Ashen Heart', desc: '+20 Max HP per rank', max: 4, costs: [20, 45, 80, 125] },
-  { id: 'fury', name: 'Keen Edge', desc: '+18% Slash & Wave Damage', max: 4, costs: [20, 50, 85, 130] },
-  { id: 'stride', name: 'Cinder Stride', desc: '+10% Speed & -15% Dash CD', max: 3, costs: [25, 60, 105] },
-  { id: 'alchemy', name: 'Alchemist Satchel', desc: '+1 Starting Flask & +15% Heal', max: 3, costs: [30, 70, 115] },
-  { id: 'greed', name: 'Ash Harvester', desc: '+25% Ash Shards & Score', max: 3, costs: [25, 65, 110] },
-  { id: 'phoenix', name: 'Phoenix Ember', desc: 'Revive once per run at 45% HP (Req: Heart 1 & Edge 1)', max: 1, costs: [110], req: m => (m.skills.vitality || 0) >= 1 && (m.skills.fury || 0) >= 1 },
+  { id: 'vitality', name: 'Ashen Heart', color: 'var(--red)', desc: '+20 Max HP per rank', max: 4, costs: [20, 45, 80, 125] },
+  { id: 'fury', name: 'Keen Edge', color: 'var(--orange)', desc: '+18% Slash & Wave Damage', max: 4, costs: [20, 50, 85, 130] },
+  { id: 'stride', name: 'Cinder Stride', color: 'var(--cyan)', desc: '+10% Speed & -15% Dash CD', max: 3, costs: [25, 60, 105] },
+  { id: 'alchemy', name: 'Alchemist Satchel', color: 'var(--green)', desc: '+1 Starting Flask & +15% Heal', max: 3, costs: [30, 70, 115] },
+  { id: 'greed', name: 'Ash Harvester', color: 'var(--yellow)', desc: '+25% Ash Shards & Score', max: 3, costs: [25, 65, 110] },
+  { id: 'phoenix', name: 'Phoenix Ember', color: 'var(--magenta)', desc: 'Revive once per run at 45% HP (Req: Heart 1 & Edge 1)', max: 1, costs: [110], req: m => (m.skills.vitality || 0) >= 1 && (m.skills.fury || 0) >= 1 },
 ];
 
 const RELICS = [
-  { id: 'chain', name: 'Chain Spark', color: PALETTE.cyan, desc: 'Attacks arc lightning to a nearby foe for +35% damage.' },
-  { id: 'vamp', name: 'Vampiric Fang', color: PALETTE.red, desc: 'Slaying an enemy restores 6 HP (+4 per stack).' },
-  { id: 'frost', name: 'Frost Edge', color: PALETTE.blue, desc: 'Hits chill enemies, slowing them by 35% for 2.2s.' },
-  { id: 'twin', name: 'Twin Ember', color: PALETTE.orange, desc: 'Every 2nd slash unleashes a piercing Ember Wave (+25% wave dmg).' },
-  { id: 'ward', name: 'Iron Ward', color: PALETTE.muted, desc: '+20 Max HP and -18% incoming damage.' },
-  { id: 'gale', name: 'Swift Gale', color: PALETTE.green, desc: '+16% Attack Speed and +12% Move Speed.' },
-  { id: 'crit', name: 'Crit Sigil', color: PALETTE.yellow, desc: '+22% Critical Chance (1.75x damage).' },
-  { id: 'blaze', name: 'Blazing Trail', color: PALETTE.magenta, desc: 'Ash Dash erupts with searing fire around your path.' },
+  { id: 'chain', name: 'Chain Spark', color: PALETTE.cyan, uiColor: 'var(--cyan)', desc: 'Attacks arc lightning to a nearby foe for +35% damage.' },
+  { id: 'vamp', name: 'Vampiric Fang', color: PALETTE.red, uiColor: 'var(--red)', desc: 'Slaying an enemy restores 6 HP (+4 per stack).' },
+  { id: 'frost', name: 'Frost Edge', color: PALETTE.blue, uiColor: 'var(--blue)', desc: 'Hits chill enemies, slowing them by 35% for 2.2s.' },
+  { id: 'twin', name: 'Twin Ember', color: PALETTE.orange, uiColor: 'var(--orange)', desc: 'Every 2nd slash unleashes a piercing Ember Wave (+25% wave dmg).' },
+  { id: 'ward', name: 'Iron Ward', color: PALETTE.muted, uiColor: 'color-mix(in srgb, var(--foreground) 80%, var(--accent))', desc: '+20 Max HP and -18% incoming damage.' },
+  { id: 'gale', name: 'Swift Gale', color: PALETTE.green, uiColor: 'var(--green)', desc: '+16% Attack Speed and +12% Move Speed.' },
+  { id: 'crit', name: 'Crit Sigil', color: PALETTE.yellow, uiColor: 'var(--yellow)', desc: '+22% Critical Chance (1.75x damage).' },
+  { id: 'blaze', name: 'Blazing Trail', color: PALETTE.magenta, uiColor: 'var(--magenta)', desc: 'Ash Dash erupts with searing fire around your path.' },
 ];
 
 const BOSS_NAMES = ['THE ASHEN WARDEN', 'CINDER SOVEREIGN', 'HOLLOW PYROMANCER', 'ETERNAL ASH LORD'];
@@ -2012,7 +2048,7 @@ function updateHud() {
       if (!def) continue;
       const el = document.createElement('span');
       el.className = 'relic-badge';
-      el.innerHTML = `<span class="relic-dot" style="background:${def.color}"></span>${def.name}${cnt > 1 ? ` x${cnt}` : ''}`;
+      el.innerHTML = `<span class="relic-ico" style="color:${def.uiColor || def.color}">${skillIconSvg(def.id)}</span>${def.name}${cnt > 1 ? ` x${cnt}` : ''}`;
       strip.appendChild(el);
     }
   }
@@ -2030,7 +2066,9 @@ function openChoiceModal(kind, heading, sub, choices) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'choice-card';
-    btn.innerHTML = `<div class="choice-key">[${idx + 1}] ${ch.tag || 'BLESSING'}</div><div class="choice-title">${ch.title}</div><div class="choice-desc">${ch.desc}</div>`;
+    if (ch.color) btn.style.setProperty('--choice-color', ch.color);
+    const iconHtml = ch.icon ? `<span class="choice-icon">${skillIconSvg(ch.icon)}</span>` : '';
+    btn.innerHTML = `<div class="choice-head">${iconHtml}<div class="choice-titles"><div class="choice-key">[${idx + 1}] ${ch.tag || 'BLESSING'}</div><div class="choice-title">${ch.title}</div></div></div><div class="choice-desc">${ch.desc}</div>`;
     btn.addEventListener('click', () => selectChoice(idx));
     grid.appendChild(btn);
   });
@@ -2061,6 +2099,8 @@ function pickRandomRelics(n = 3) {
 function triggerRelicModal(heading, sub) {
   const picks = pickRandomRelics(3);
   openChoiceModal('relic', heading, sub, picks.map(rel => ({
+    icon: rel.id,
+    color: rel.uiColor || rel.color,
     tag: p.relics[rel.id] ? `RANK ${p.relics[rel.id] + 1}` : 'RELIC',
     title: rel.name,
     desc: rel.desc,
@@ -2080,6 +2120,7 @@ function triggerShrineModal() {
   if (shrineObj) { shrineObj.used = true; shrineObj.crystal.visible = false; shrineObj.ring.visible = false; }
   openChoiceModal('shrine', 'ANCIENT ASH SHRINE', 'Choose an offering (press 1, 2, or 3)', [
     {
+      icon: 'oath', color: 'var(--red)',
       tag: 'BLOOD PACT', title: 'Cinder Oath',
       desc: 'Sacrifice 20% current HP to permanently gain +30% Damage for this run.',
       apply: () => {
@@ -2092,6 +2133,7 @@ function triggerShrineModal() {
       },
     },
     {
+      icon: 'rest', color: 'var(--green)',
       tag: 'SANCTUARY', title: 'Ember Rest',
       desc: 'Restore 50% Max HP and refill +1 Healing Flask.',
       apply: () => {
@@ -2102,6 +2144,7 @@ function triggerShrineModal() {
       },
     },
     {
+      icon: 'fortune', color: 'var(--magenta)',
       tag: 'FORTUNE', title: 'Whispering Relic',
       desc: 'Claim a random Relic and +15 Ash Shards.',
       apply: () => {
@@ -2128,9 +2171,13 @@ function renderSkillTree() {
     const cost = maxed ? 0 : sk.costs[rank];
     const canBuy = !maxed && reqOk && meta.ashShards >= cost;
     const node = document.createElement('div');
-    node.className = `skill-node${rank > 0 ? ' unlocked' : ''}${maxed ? ' maxed' : ''}`;
+    node.className = `skill-node${rank > 0 ? ' unlocked' : ''}${maxed ? ' maxed' : ''}${!reqOk ? ' locked' : ''}`;
+    if (sk.color) node.style.setProperty('--skill-color', sk.color);
     node.innerHTML = `
-      <div class="skill-head"><span>${sk.name}</span><span class="skill-rank">${rank}/${sk.max}</span></div>
+      <div class="skill-top">
+        <span class="skill-icon">${skillIconSvg(sk.id)}</span>
+        <div class="skill-head"><span>${sk.name}</span><span class="skill-rank">${rank}/${sk.max}</span></div>
+      </div>
       <div class="skill-desc">${sk.desc}</div>
       <button class="btn skill-buy" type="button" ${canBuy ? '' : 'disabled'}>${maxed ? 'MAXED' : !reqOk ? 'LOCKED' : `Upgrade (${cost} Ash)`}</button>
     `;
