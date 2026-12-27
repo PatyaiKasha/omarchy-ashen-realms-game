@@ -892,6 +892,587 @@ const sfx = {
   },
 };
 
+// --- Procedural Web Audio Soundtrack (Dark Ambient Drone + Dynamic Boss Music) ---
+const music = (() => {
+  const BIOME_ROOTS = {
+    crypt:   73.42, // D2
+    foundry: 65.41, // C2
+    sanctum: 82.41, // E2
+    abyss:   69.30, // C#2
+  };
+  const AMBIENT_SCALE = [0, 3, 5, 7, 8, 10, 12];
+  // 4-bar x 16-step dark Phrygian boss bass ostinato (semitones from root; null = rest)
+  const BOSS_BASS = [
+    [0, null, 0, null, 0, null, 3, null, 0, null, 0, 1, 3, null, 1, null],
+    [0, null, 0, null, 7, null, 5, null, 3, null, 1, null, 0, null, -2, null],
+    [0, null, 0, null, 0, null, 7, null, 8, null, 7, null, 5, null, 3, null],
+    [1, null, 1, null, 3, null, 5, null, 7, null, 3, null, 1, 0, -2, null],
+  ];
+
+  // Separate deterministic PRNG so music never perturbs gameplay random() under #seed=1
+  let rng = 0x5a7f3c91;
+  function mRand() {
+    rng = (rng + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(rng ^ (rng >>> 15), rng | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  let built = false;
+  let masterGain = null, droneGain = null, droneFilter = null;
+  let rootOsc = null, fifthOsc = null, octOsc = null, minorOsc = null;
+  let pulseIn = null, bossGain = null, bossBassBus = null, bossPercBus = null;
+  let percBuf = null;
+
+  let curRoot = BIOME_ROOTS.crypt;
+  let lastMuted = _muted;
+  let lastMasterTarget = -1, lastDroneTarget = -1, lastFilterTarget = -1, lastBossTarget = -1;
+  let wasBossActive = false;
+  let bossStep = 0;
+  let nextStepTime = 0;
+  let pulseTimer = 0.7;
+
+  function ensureGraph() {
+    if (built || !_audio || _audio.state !== 'running') return false;
+    try {
+      const ctx = _audio;
+      const now = ctx.currentTime;
+
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.knee.value = 16;
+      comp.ratio.value = 3.0;
+      comp.attack.value = 0.012;
+      comp.release.value = 0.16;
+      comp.connect(ctx.destination);
+
+      masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0, now);
+      masterGain.connect(comp);
+
+      // --- Ambient dark drone pad bus ---
+      droneGain = ctx.createGain();
+      droneGain.gain.setValueAtTime(1.0, now);
+      droneGain.connect(masterGain);
+
+      droneFilter = ctx.createBiquadFilter();
+      droneFilter.type = 'lowpass';
+      droneFilter.frequency.setValueAtTime(480, now);
+      droneFilter.Q.setValueAtTime(1.3, now);
+      droneFilter.connect(droneGain);
+
+      // Slow breathing filter LFO
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(0.11, now);
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.setValueAtTime(115, now);
+      lfo.connect(lfoGain).connect(droneFilter.frequency);
+      lfo.start(now);
+
+      // Four layered dark minor drone voices (audible on both headphones & laptop speakers)
+      rootOsc = ctx.createOscillator();
+      rootOsc.type = 'sawtooth';
+      rootOsc.frequency.setValueAtTime(curRoot, now);
+      rootOsc.detune.setValueAtTime(-6, now);
+      const rootGain = ctx.createGain();
+      rootGain.gain.setValueAtTime(0.24, now);
+      rootOsc.connect(rootGain).connect(droneFilter);
+      rootOsc.start(now);
+
+      fifthOsc = ctx.createOscillator();
+      fifthOsc.type = 'sawtooth';
+      fifthOsc.frequency.setValueAtTime(curRoot * 1.4983, now);
+      fifthOsc.detune.setValueAtTime(6, now);
+      const fifthGain = ctx.createGain();
+      fifthGain.gain.setValueAtTime(0.19, now);
+      fifthOsc.connect(fifthGain).connect(droneFilter);
+      fifthOsc.start(now);
+
+      octOsc = ctx.createOscillator();
+      octOsc.type = 'triangle';
+      octOsc.frequency.setValueAtTime(curRoot * 2, now);
+      octOsc.detune.setValueAtTime(-5, now);
+      const octGain = ctx.createGain();
+      octGain.gain.setValueAtTime(0.26, now);
+      octOsc.connect(octGain).connect(droneFilter);
+      octOsc.start(now);
+
+      minorOsc = ctx.createOscillator();
+      minorOsc.type = 'triangle';
+      minorOsc.frequency.setValueAtTime(curRoot * 2 * Math.pow(2, 3 / 12), now);
+      minorOsc.detune.setValueAtTime(7, now);
+      const minorGain = ctx.createGain();
+      minorGain.gain.setValueAtTime(0.14, now);
+      minorOsc.connect(minorGain).connect(droneFilter);
+      minorOsc.start(now);
+
+      const detuneLfo = ctx.createOscillator();
+      detuneLfo.type = 'sine';
+      detuneLfo.frequency.setValueAtTime(0.055, now);
+      const detuneGain = ctx.createGain();
+      detuneGain.gain.setValueAtTime(7, now);
+      detuneLfo.connect(detuneGain).connect(fifthOsc.detune);
+      detuneLfo.start(now);
+
+      const minorLfo = ctx.createOscillator();
+      minorLfo.type = 'sine';
+      minorLfo.frequency.setValueAtTime(0.065, now);
+      const minorLfoGain = ctx.createGain();
+      minorLfoGain.gain.setValueAtTime(0.06, now);
+      minorLfo.connect(minorLfoGain).connect(minorGain.gain);
+      minorLfo.start(now);
+
+      // Looping brown-filtered cavern air texture
+      const airLen = Math.ceil(ctx.sampleRate * 2.4);
+      const airBuf = ctx.createBuffer(1, airLen, ctx.sampleRate);
+      const airData = airBuf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < airLen; i++) {
+        const w = mRand() * 2 - 1;
+        lastOut = (lastOut + 0.04 * w) / 1.04;
+        airData[i] = lastOut * 2.8;
+      }
+      // Crossfade loop seam so air bed never clicks
+      const fadeN = Math.min(2048, Math.floor(airLen * 0.08));
+      for (let i = 0; i < fadeN; i++) {
+        const a = i / fadeN;
+        airData[airLen - fadeN + i] = airData[airLen - fadeN + i] * (1 - a) + airData[i] * a;
+      }
+      const airSrc = ctx.createBufferSource();
+      airSrc.buffer = airBuf;
+      airSrc.loop = true;
+      const airFilter = ctx.createBiquadFilter();
+      airFilter.type = 'bandpass';
+      airFilter.frequency.setValueAtTime(420, now);
+      airFilter.Q.setValueAtTime(0.8, now);
+      const airGain = ctx.createGain();
+      airGain.gain.setValueAtTime(0.11, now);
+      airSrc.connect(airFilter).connect(airGain).connect(droneGain);
+      airSrc.start(now);
+
+      // --- Cavern echo bus for muted ambient impulses & boss brass accents ---
+      pulseIn = ctx.createGain();
+      pulseIn.gain.setValueAtTime(1.0, now);
+      pulseIn.connect(masterGain);
+
+      const echoDelay = ctx.createDelay(1.0);
+      echoDelay.delayTime.setValueAtTime(0.38, now);
+      const echoLP = ctx.createBiquadFilter();
+      echoLP.type = 'lowpass';
+      echoLP.frequency.setValueAtTime(1350, now);
+      const echoFb = ctx.createGain();
+      echoFb.gain.setValueAtTime(0.42, now);
+      const echoWet = ctx.createGain();
+      echoWet.gain.setValueAtTime(0.48, now);
+      pulseIn.connect(echoDelay);
+      echoDelay.connect(echoLP);
+      echoLP.connect(echoFb).connect(echoDelay);
+      echoLP.connect(echoWet).connect(masterGain);
+
+      // --- Dynamic boss combat bus ---
+      bossGain = ctx.createGain();
+      bossGain.gain.setValueAtTime(0, now);
+      bossGain.connect(masterGain);
+
+      bossBassBus = ctx.createGain();
+      bossBassBus.gain.setValueAtTime(0.95, now);
+      bossBassBus.connect(bossGain);
+
+      bossPercBus = ctx.createGain();
+      bossPercBus.gain.setValueAtTime(1.0, now);
+      bossPercBus.connect(bossGain);
+
+      // Reusable deterministic noise buffer for boss percussion
+      const pLen = Math.ceil(ctx.sampleRate * 0.45);
+      percBuf = ctx.createBuffer(1, pLen, ctx.sampleRate);
+      const pData = percBuf.getChannelData(0);
+      for (let i = 0; i < pLen; i++) pData[i] = mRand() * 2 - 1;
+
+      built = true;
+      return true;
+    } catch (err) {
+      console.warn('Music synth init failed:', err);
+      return false;
+    }
+  }
+
+  function semi(baseFreq, semitones) {
+    return baseFreq * Math.pow(2, semitones / 12);
+  }
+
+  function triggerAmbientPulse(now, biomeId) {
+    if (!built || !pulseIn) return;
+    const ctx = _audio;
+    const deg = AMBIENT_SCALE[Math.floor(mRand() * AMBIENT_SCALE.length)];
+    const oct = (biomeId === 'sanctum' && mRand() < 0.45) ? 6 : 4;
+    const freq = semi(curRoot * oct, deg);
+    const dur = 1.7 + mRand() * 0.9;
+
+    // Soft muted cavern bell / resonant pluck clearly audible in the midrange
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+
+    const overtone = ctx.createOscillator();
+    overtone.type = 'sine';
+    overtone.frequency.setValueAtTime(freq * 2.004, now);
+    const overGain = ctx.createGain();
+    overGain.gain.setValueAtTime(0.32, now);
+
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.Q.setValueAtTime(1.8, now);
+    filt.frequency.setValueAtTime(Math.min(1800, freq * 3.6), now);
+    filt.frequency.exponentialRampToValueAtTime(Math.max(260, freq * 1.15), now + dur);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.30, now + 0.028);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    osc.connect(filt);
+    overtone.connect(overGain).connect(filt);
+    filt.connect(env).connect(pulseIn);
+
+    osc.start(now);
+    overtone.start(now);
+    osc.stop(now + dur + 0.03);
+    overtone.stop(now + dur + 0.03);
+
+    // Occasional deep subterranean pulse
+    if (mRand() < 0.42) {
+      const thump = ctx.createOscillator();
+      const tEnv = ctx.createGain();
+      thump.type = 'triangle';
+      thump.frequency.setValueAtTime(curRoot * 1.5, now);
+      thump.frequency.exponentialRampToValueAtTime(Math.max(48, curRoot * 0.85), now + 0.36);
+      tEnv.gain.setValueAtTime(0.0001, now);
+      tEnv.gain.linearRampToValueAtTime(0.20, now + 0.016);
+      tEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.40);
+      thump.connect(tEnv).connect(droneGain);
+      thump.start(now);
+      thump.stop(now + 0.44);
+    }
+  }
+
+  function scheduleBossKick(t, accent) {
+    const ctx = _audio;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(accent ? 128 : 108, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(accent ? 0.54 : 0.40, t + 0.005);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+    osc.connect(env).connect(bossPercBus);
+    osc.start(t);
+    osc.stop(t + 0.19);
+
+    // Punchy beater attack so kick cuts through small speakers too
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = percBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(620, t);
+    f.Q.setValueAtTime(1.1, t);
+    const nEnv = ctx.createGain();
+    nEnv.gain.setValueAtTime(0.0001, t);
+    nEnv.gain.linearRampToValueAtTime(accent ? 0.22 : 0.14, t + 0.003);
+    nEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+    nSrc.connect(f).connect(nEnv).connect(bossPercBus);
+    nSrc.start(t, 0, 0.06);
+  }
+
+  function scheduleBossTaiko(t, vol = 0.26) {
+    const ctx = _audio;
+    // Muted war-drum / anvil strike
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = percBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(1550, t);
+    f.frequency.exponentialRampToValueAtTime(520, t + 0.11);
+    f.Q.setValueAtTime(1.25, t);
+    const nEnv = ctx.createGain();
+    nEnv.gain.setValueAtTime(0.0001, t);
+    nEnv.gain.linearRampToValueAtTime(vol, t + 0.004);
+    nEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    nSrc.connect(f).connect(nEnv).connect(bossPercBus);
+    nSrc.start(t, 0.08, 0.14);
+
+    const body = ctx.createOscillator();
+    const bEnv = ctx.createGain();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(195, t);
+    body.frequency.exponentialRampToValueAtTime(92, t + 0.095);
+    bEnv.gain.setValueAtTime(0.0001, t);
+    bEnv.gain.linearRampToValueAtTime(vol * 0.9, t + 0.004);
+    bEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    body.connect(bEnv).connect(bossPercBus);
+    body.start(t);
+    body.stop(t + 0.13);
+  }
+
+  function scheduleBossTick(t, vol = 0.085) {
+    const ctx = _audio;
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = percBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(3600, t);
+    f.Q.setValueAtTime(2.4, t);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(vol, t + 0.002);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+    nSrc.connect(f).connect(env).connect(bossPercBus);
+    nSrc.start(t, 0.19, 0.045);
+  }
+
+  function scheduleBossBass(t, semitones, stepDur, accent) {
+    const ctx = _audio;
+    const freq = semi(curRoot, semitones);
+    const dur = stepDur * 1.4;
+
+    const saw = ctx.createOscillator();
+    saw.type = 'sawtooth';
+    saw.frequency.setValueAtTime(freq, t);
+
+    const upper = ctx.createOscillator();
+    upper.type = 'sawtooth';
+    upper.frequency.setValueAtTime(freq * 2, t);
+    upper.detune.setValueAtTime(5, t);
+    const upperG = ctx.createGain();
+    upperG.gain.setValueAtTime(0.45, t);
+
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.Q.setValueAtTime(2.5, t);
+    filt.frequency.setValueAtTime(accent ? 1500 : 1050, t);
+    filt.frequency.exponentialRampToValueAtTime(240, t + dur);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(accent ? 0.34 : 0.25, t + 0.008);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    saw.connect(filt);
+    upper.connect(upperG).connect(filt);
+    filt.connect(env).connect(bossBassBus);
+
+    saw.start(t);
+    upper.start(t);
+    saw.stop(t + dur + 0.02);
+    upper.stop(t + dur + 0.02);
+  }
+
+  function scheduleBossBrass(t, intervalSemi, dur) {
+    const ctx = _audio;
+    const f1 = semi(curRoot * 2, intervalSemi);
+    const o1 = ctx.createOscillator();
+    const o2 = ctx.createOscillator();
+    o1.type = 'sawtooth';
+    o2.type = 'sawtooth';
+    o1.frequency.setValueAtTime(f1, t);
+    o2.frequency.setValueAtTime(f1 * 1.006, t);
+
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.Q.setValueAtTime(1.5, t);
+    filt.frequency.setValueAtTime(360, t);
+    filt.frequency.linearRampToValueAtTime(1150, t + dur * 0.35);
+    filt.frequency.exponentialRampToValueAtTime(320, t + dur);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(0.16, t + 0.08);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    o1.connect(filt);
+    o2.connect(filt);
+    filt.connect(env).connect(bossGain);
+    o1.start(t);
+    o2.start(t);
+    o1.stop(t + dur + 0.03);
+    o2.stop(t + dur + 0.03);
+  }
+
+  function scheduleBossStep(t, stepIdx, stepDur, phase2) {
+    const bar = Math.floor(stepIdx / 16) % 4;
+    const s = stepIdx % 16;
+
+    // Rhythmic bass ostinato
+    const note = BOSS_BASS[bar][s];
+    if (note !== null) {
+      scheduleBossBass(t, note, stepDur, s === 0 || s === 8);
+    }
+
+    // War-drum kick pattern
+    if (s === 0 || s === 6 || s === 8 || s === 14 || ((phase2 || bar === 3) && s === 10)) {
+      scheduleBossKick(t, s === 0 || s === 8);
+    }
+
+    // Taiko / anvil percussion
+    if (s === 4 || s === 12) {
+      scheduleBossTaiko(t, phase2 ? 0.28 : 0.22);
+    } else if (phase2 && (s === 7 || s === 15)) {
+      scheduleBossTaiko(t, 0.13);
+    }
+
+    // Crisp dark offbeat ticks
+    if (s % 4 === 2) {
+      scheduleBossTick(t, phase2 ? 0.095 : 0.075);
+    } else if (phase2 && s % 2 === 1) {
+      scheduleBossTick(t, 0.045);
+    }
+
+    // Ominous brass swell accents
+    if (s === 0 && (bar === 0 || bar === 2)) {
+      scheduleBossBrass(t, bar === 0 ? 7 : 8, stepDur * 5.2);
+    } else if (phase2 && bar === 3 && s === 8) {
+      scheduleBossBrass(t, 1, stepDur * 4.5);
+    }
+  }
+
+  return {
+    onUserGesture() {
+      if (!_audio) return;
+      try {
+        const res = _audio.resume();
+        if (res && typeof res.then === 'function') {
+          res.then(() => { if (_audio?.state === 'running') ensureGraph(); }).catch(() => {});
+        }
+      } catch {}
+      if (_audio.state === 'running') ensureGraph();
+    },
+
+    onBossStart() {
+      bossStep = 0;
+      if (_audio && _audio.state === 'running') {
+        nextStepTime = _audio.currentTime + 0.06;
+      }
+    },
+
+    update(dt) {
+      if (lastMuted !== _muted) {
+        lastMuted = _muted;
+        if (typeof showToast === 'function') {
+          showToast(_muted ? 'Sound Muted (M)' : 'Sound Enabled (M)', 1.2);
+        }
+      }
+
+      if (!_audio || _audio.state !== 'running') return;
+      if (!built && !ensureGraph()) return;
+
+      const ctx = _audio;
+      const now = ctx.currentTime;
+      const room = run && run.rooms ? run.rooms[run.curKey] : null;
+      const biomeId = currentBiome ? currentBiome.id : 'crypt';
+      const bossEnemy = (state === 'playing' && room && room.type === 'boss' && !room.cleared)
+        ? enemies.find(e => e.kind === 'boss' && e.hp > 0)
+        : null;
+      const inModal = !!activeModal || treeOpen || statsOpen;
+      const silent = _muted || document.hidden || state === 'paused';
+      const bossActive = !!bossEnemy && !inModal && !silent;
+
+      // Smoothly glide drone pitch to current biome tonal center
+      const targetRoot = BIOME_ROOTS[biomeId] || BIOME_ROOTS.crypt;
+      if (Math.abs(targetRoot - curRoot) > 0.05) {
+        curRoot = targetRoot;
+        rootOsc.frequency.setTargetAtTime(curRoot, now, 0.85);
+        fifthOsc.frequency.setTargetAtTime(curRoot * 1.4983, now, 0.85);
+        octOsc.frequency.setTargetAtTime(curRoot * 2, now, 0.85);
+        minorOsc.frequency.setTargetAtTime(curRoot * 2 * Math.pow(2, 3 / 12), now, 0.85);
+      }
+
+      // Master gain: silent on mute/hidden/pause (smooth fade), clear in normal rooms, lifted in boss fights
+      let masterTarget = 0;
+      let masterTau = 0.28;
+      if (_muted) {
+        masterTarget = 0;
+        masterTau = 0.035;
+      } else if (document.hidden) {
+        masterTarget = 0;
+        masterTau = 0.12;
+      } else if (state === 'paused') {
+        masterTarget = 0;
+        masterTau = 0.28;
+      } else if (state === 'over' || state === 'won') {
+        masterTarget = 0.16;
+        masterTau = 0.65;
+      } else if (state === 'title' || state === 'help') {
+        masterTarget = 0.28;
+        masterTau = 0.45;
+      } else if (inModal) {
+        masterTarget = 0.26;
+        masterTau = 0.25;
+      } else {
+        masterTarget = bossActive ? 0.56 : 0.44;
+        masterTau = 0.32;
+      }
+      if (Math.abs(masterTarget - lastMasterTarget) > 0.0005) {
+        masterGain.gain.setTargetAtTime(masterTarget, now, masterTau);
+        lastMasterTarget = masterTarget;
+      }
+
+      // Drone filter brightness and level adapt to room mood & boss tension
+      const isUnclearedCombat = state === 'playing' && room && !room.cleared && (room.type === 'combat' || room.type === 'start');
+      const biomeBright = biomeId === 'sanctum' ? 95 : biomeId === 'foundry' ? -30 : biomeId === 'abyss' ? 50 : 0;
+      const filterTarget = (bossActive ? 740 : isUnclearedCombat ? 560 : 450) + biomeBright;
+      if (Math.abs(filterTarget - lastFilterTarget) > 0.5) {
+        droneFilter.frequency.setTargetAtTime(filterTarget, now, 0.55);
+        lastFilterTarget = filterTarget;
+      }
+      const droneTarget = bossActive ? 0.65 : 1.0;
+      if (Math.abs(droneTarget - lastDroneTarget) > 0.001) {
+        droneGain.gain.setTargetAtTime(droneTarget, now, 0.45);
+        lastDroneTarget = droneTarget;
+      }
+
+      // Boss layer swells in on entry and fades smoothly out on victory / pause / exit
+      const bossTarget = bossActive ? 1.0 : 0.0;
+      if (Math.abs(bossTarget - lastBossTarget) > 0.001) {
+        bossGain.gain.setTargetAtTime(bossTarget, now, bossActive ? 0.32 : 0.52);
+        lastBossTarget = bossTarget;
+      }
+
+      // Boss rhythmic bass + percussion lookahead scheduler
+      if (bossActive) {
+        if (!wasBossActive) {
+          bossStep = Math.floor(bossStep / 16) * 16;
+          nextStepTime = now + 0.06;
+        } else if (nextStepTime < now - 0.12) {
+          nextStepTime = now + 0.04;
+        }
+        const hpRatio = bossEnemy.hp / Math.max(1, bossEnemy.maxHp);
+        const phase2 = hpRatio <= 0.5;
+        const floorBoost = Math.min(10, ((run ? run.floor : 1) - 1) * 3);
+        const bpm = (phase2 ? 128 : 118) + floorBoost;
+        const stepDur = 60 / bpm / 4;
+
+        while (nextStepTime < now + 0.14) {
+          scheduleBossStep(nextStepTime, bossStep, stepDur, phase2);
+          nextStepTime += stepDur;
+          bossStep = (bossStep + 1) % 64;
+        }
+      }
+      wasBossActive = bossActive;
+
+      // Rare muted cavernous impulses in normal playing rooms
+      if (!silent && state === 'playing' && !bossActive && !inModal) {
+        pulseTimer -= dt;
+        if (pulseTimer <= 0) {
+          triggerAmbientPulse(now + 0.02, biomeId);
+          const calmRoom = !room || room.cleared || room.type === 'treasure' || room.type === 'event';
+          pulseTimer = calmRoom ? (3.4 + mRand() * 2.8) : (2.3 + mRand() * 2.2);
+        }
+      }
+    },
+  };
+})();
+
 // --- Meta Progression & Skill Tree ---
 const SKILL_ICONS = {
   vitality: `<path d="M12 20.5s-7.5-4.7-9-9.4C1.9 7.6 4.4 4.5 7.7 4.5c1.9 0 3.4 1 4.3 2.5.9-1.5 2.4-2.5 4.3-2.5 3.3 0 5.8 3.1 4.7 6.6-1.5 4.7-9 9.4-9 9.4Z" fill="currentColor" fill-opacity="0.18"/><path d="M12 16.2c1.7 0 2.9-1.2 2.9-2.8 0-1.4-1-2.6-2-3.5-.3 1-1 1.6-1.7 2.1-.8.5-1.4 1.2-1.4 2.1 0 1.2 1 2.1 2.2 2.1Z" fill="currentColor" stroke="none"/>`,
@@ -2259,6 +2840,17 @@ function build() {
   // Track mouse movement to decide mouse-aim vs keyboard-aim (ignore touch pointers)
   renderer.domElement.addEventListener('pointermove', ev => { if (state === 'playing' && ev.pointerType !== 'touch') useMouseAim = true; });
   $('help').addEventListener('pointerdown', () => { if (state === 'help') show(_helpFrom); });
+
+  // Unlock Web Audio reliably on any first user gesture (mouse click on UI buttons, touch, or key)
+  const unlockGesture = () => {
+    _unlockSound();
+    music.onUserGesture();
+  };
+  addEventListener('pointerdown', unlockGesture, { capture: true, passive: true });
+  addEventListener('keydown', unlockGesture, { capture: true, passive: true });
+  addEventListener('touchstart', unlockGesture, { capture: true, passive: true });
+  addEventListener('click', unlockGesture, { capture: true, passive: true });
+
   initTouchControls();
 
   updateTitleMeta();
@@ -3162,6 +3754,7 @@ function enterRoom(key, entryDir = null) {
       spawnEnemy('boss', bx, bz, 1);
       showToast(`${BOSS_NAMES[Math.min(run.floor - 1, BOSS_NAMES.length - 1)]} AWAKENS`, 2.6);
       sfx.bossAwaken();
+      music.onBossStart();
       addPunch({ trauma: 0.65, shakeAmt: 0.45, lightX: bx, lightZ: bz, lightColor: PALETTE.red, lightIntensity: 4.0 });
       spawnShockwave(bx, 0.14, bz, PALETTE.red, 0.8, 5.2, 0.45);
     } else if (room.type === 'combat') {
@@ -4459,6 +5052,7 @@ let _visTime = 0;
 function draw(dt) {
   _visTime += dt;
   syncTouchUi();
+  music.update(dt);
 
   // Toast fade
   if (toastTimer > 0) {
