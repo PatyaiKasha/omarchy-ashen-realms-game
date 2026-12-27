@@ -1549,21 +1549,21 @@ function skillIconSvg(id) {
 
 const SKILLS = [
   { id: 'vitality', name: 'Ashen Heart', color: 'var(--red)', desc: '+20 Max HP per rank', max: 4, costs: [20, 45, 80, 125] },
-  { id: 'fury', name: 'Keen Edge', color: 'var(--orange)', desc: '+18% Slash & Wave Damage', max: 4, costs: [20, 50, 85, 130] },
-  { id: 'stride', name: 'Cinder Stride', color: 'var(--cyan)', desc: '+10% Speed & -15% Dash CD', max: 3, costs: [25, 60, 105] },
-  { id: 'alchemy', name: 'Alchemist Satchel', color: 'var(--green)', desc: '+1 Starting Flask & +15% Heal', max: 3, costs: [30, 70, 115] },
+  { id: 'fury', name: 'Keen Edge', color: 'var(--orange)', desc: '+15% Slash & Wave Damage', max: 4, costs: [20, 50, 85, 130] },
+  { id: 'stride', name: 'Cinder Stride', color: 'var(--cyan)', desc: '+9% Speed & -12% Dash CD', max: 3, costs: [25, 60, 105] },
+  { id: 'alchemy', name: 'Alchemist Satchel', color: 'var(--green)', desc: '+1 Starting Flask & +12% Heal', max: 3, costs: [30, 70, 115] },
   { id: 'greed', name: 'Ash Harvester', color: 'var(--yellow)', desc: '+25% Ash Shards & Score', max: 3, costs: [25, 65, 110] },
-  { id: 'phoenix', name: 'Phoenix Ember', color: 'var(--magenta)', desc: 'Revive once per run at 45% HP (Req: Heart 1 & Edge 1)', max: 1, costs: [110], req: m => (m.skills.vitality || 0) >= 1 && (m.skills.fury || 0) >= 1 },
+  { id: 'phoenix', name: 'Phoenix Ember', color: 'var(--magenta)', desc: 'Revive once per run at 40% HP (Req: Heart 1 & Edge 1)', max: 1, costs: [110], req: m => (m.skills.vitality || 0) >= 1 && (m.skills.fury || 0) >= 1 },
 ];
 
 const RELICS = [
-  { id: 'chain', name: 'Chain Spark', color: PALETTE.cyan, uiColor: 'var(--cyan)', desc: 'Attacks arc lightning to a nearby foe for +35% damage.' },
-  { id: 'vamp', name: 'Vampiric Fang', color: PALETTE.red, uiColor: 'var(--red)', desc: 'Slaying an enemy restores 6 HP (+4 per stack).' },
-  { id: 'frost', name: 'Frost Edge', color: PALETTE.blue, uiColor: 'var(--blue)', desc: 'Hits chill enemies, slowing them by 35% for 2.2s.' },
-  { id: 'twin', name: 'Twin Ember', color: PALETTE.orange, uiColor: 'var(--orange)', desc: 'Every 2nd slash unleashes a piercing Ember Wave (+25% wave dmg).' },
-  { id: 'ward', name: 'Iron Ward', color: PALETTE.muted, uiColor: 'color-mix(in srgb, var(--foreground) 80%, var(--accent))', desc: '+20 Max HP and -18% incoming damage.' },
-  { id: 'gale', name: 'Swift Gale', color: PALETTE.green, uiColor: 'var(--green)', desc: '+16% Attack Speed and +12% Move Speed.' },
-  { id: 'crit', name: 'Crit Sigil', color: PALETTE.yellow, uiColor: 'var(--yellow)', desc: '+22% Critical Chance (1.75x damage).' },
+  { id: 'chain', name: 'Chain Spark', color: PALETTE.cyan, uiColor: 'var(--cyan)', desc: 'Melee hits arc lightning to a nearby foe for +30% damage.' },
+  { id: 'vamp', name: 'Vampiric Fang', color: PALETTE.red, uiColor: 'var(--red)', desc: 'Slaying an enemy restores 4 HP (+3 per stack).' },
+  { id: 'frost', name: 'Frost Edge', color: PALETTE.blue, uiColor: 'var(--blue)', desc: 'Hits chill foes (-30% speed for 2.0s; reduced vs bosses).' },
+  { id: 'twin', name: 'Twin Ember', color: PALETTE.orange, uiColor: 'var(--orange)', desc: 'Every 2nd slash unleashes a piercing Ember Wave (+20% wave dmg).' },
+  { id: 'ward', name: 'Iron Ward', color: PALETTE.muted, uiColor: 'color-mix(in srgb, var(--foreground) 80%, var(--accent))', desc: '+20 Max HP and -14% incoming damage.' },
+  { id: 'gale', name: 'Swift Gale', color: PALETTE.green, uiColor: 'var(--green)', desc: '+14% Attack Speed and +10% Move Speed.' },
+  { id: 'crit', name: 'Crit Sigil', color: PALETTE.yellow, uiColor: 'var(--yellow)', desc: '+18% Critical Chance (1.65x damage).' },
   { id: 'blaze', name: 'Blazing Trail', color: PALETTE.magenta, uiColor: 'var(--magenta)', desc: 'Ash Dash erupts with searing fire around your path.' },
 ];
 
@@ -3442,14 +3442,14 @@ function relicCount(id) { return p?.relics?.[id] || 0; }
 function getStats() {
   const sk = meta.skills;
   const maxHp = 100 + (sk.vitality || 0) * 20 + relicCount('ward') * 20 + (p?.bonusHp || 0);
-  const dmgMult = (1 + (sk.fury || 0) * 0.18 + (p?.dmgBonus || 0));
-  const moveSpeed = 7.4 * (1 + (sk.stride || 0) * 0.10 + relicCount('gale') * 0.12);
-  const dashCd = 1.15 * Math.pow(0.85, sk.stride || 0);
-  const atkCd = 0.32 / (1 + relicCount('gale') * 0.16);
-  const dmgReduce = 1 - Math.min(0.65, relicCount('ward') * 0.18);
-  const critChance = 0.08 + relicCount('crit') * 0.22;
+  const dmgMult = (1 + (sk.fury || 0) * 0.15 + (p?.dmgBonus || 0));
+  const moveSpeed = 7.2 * (1 + (sk.stride || 0) * 0.09 + relicCount('gale') * 0.10);
+  const dashCd = 1.32 * Math.pow(0.88, sk.stride || 0);
+  const atkCd = 0.34 / (1 + relicCount('gale') * 0.14);
+  const dmgReduce = 1 - Math.min(0.50, relicCount('ward') * 0.14);
+  const critChance = 0.07 + relicCount('crit') * 0.18;
   const ashMult = 1 + (sk.greed || 0) * 0.25;
-  const healAmt = Math.round(maxHp * (0.40 + (sk.alchemy || 0) * 0.15));
+  const healAmt = Math.round(maxHp * (0.35 + (sk.alchemy || 0) * 0.12));
   return { maxHp, dmgMult, moveSpeed, dashCd, atkCd, dmgReduce, critChance, ashMult, healAmt };
 }
 
@@ -3601,29 +3601,38 @@ function spawnEnemy(kind, x, z, hpScale = 1, eliteMod = null) {
   mesh.scale.setScalar(baseScale * 0.25);
   entityGroup.add(mesh);
   const f = run.floor;
+  const floorHpMult = 1 + (f - 1) * 0.48 + (f - 1) * (f - 1) * 0.08;
+  const floorDmgMult = 1 + (f - 1) * 0.24;
   const spec = {
-    stalker: { hp: 34, spd: 3.7, dmg: 12, xp: 14, score: 60, ash: 3 },
-    cultist: { hp: 30, spd: 2.5, dmg: 13, xp: 18, score: 85, ash: 4 },
-    brute:   { hp: 74, spd: 2.2, dmg: 20, xp: 28, score: 130, ash: 6 },
-    boss:    { hp: 290 + (f - 1) * 145, spd: 3.1, dmg: 22, xp: 120, score: 650, ash: 35 + f * 12 },
+    stalker: { hp: 48, spd: 4.45, dmg: 15, xp: 15, score: 65, ash: 3 },
+    cultist: { hp: 44, spd: 3.15, dmg: 16, xp: 19, score: 90, ash: 4 },
+    brute:   { hp: 118, spd: 2.9, dmg: 25, xp: 32, score: 145, ash: 7 },
+    boss:    { hp: Math.round(580 * Math.pow(1.52, f - 1)), spd: 3.65, dmg: 26, xp: 140, score: 750, ash: 40 + f * 14 },
   }[kind];
-  const maxHp = Math.round(spec.hp * hpScale * (kind === 'boss' ? 1 : (1 + (f - 1) * 0.34)) * (isElite ? 1.85 : 1));
+  const maxHp = Math.round(spec.hp * hpScale * (kind === 'boss' ? 1 : floorHpMult) * (isElite ? 2.15 : 1));
   const isSwift = mod === 'swift';
   const enemy = {
     kind, elite: mod, baseScale, mesh, radius, x, z, vx: 0, vz: 0,
     hp: maxHp, maxHp,
-    speed: spec.spd * (1 + (f - 1) * 0.06) * (isSwift ? 1.38 : 1.0),
-    cdMult: isSwift ? 0.68 : 1.0,
-    windupMult: isSwift ? 0.78 : 1.0,
-    dmg: Math.round(spec.dmg * (1 + (f - 1) * 0.18) * (isElite ? 1.2 : 1)),
+    speed: spec.spd * (1 + (f - 1) * 0.075) * (isSwift ? 1.42 : 1.0),
+    cdMult: isSwift ? 0.62 : 1.0,
+    windupMult: isSwift ? 0.72 : 1.0,
+    dmg: Math.round(spec.dmg * floorDmgMult * (isElite ? 1.32 : 1)),
     xp: Math.round(spec.xp * (isElite ? 2.2 : 1)),
     scoreVal: Math.round(spec.score * (isElite ? 2.5 : 1)),
     ashVal: Math.round(spec.ash * (isElite ? 2.6 : 1)),
-    state: 'spawn', timer: kind === 'boss' ? 1.0 : 0.75,
-    cd: (kind === 'boss' ? 1.5 : 0.9 + random() * 0.8) * (isSwift ? 0.72 : 1),
+    state: 'spawn', timer: kind === 'boss' ? 0.9 : 0.65,
+    cd: (kind === 'boss' ? 1.05 : 0.65 + random() * 0.65) * (isSwift ? 0.68 : 1),
     flash: 0, flashCrit: false, hitPunch: 0, chill: 0, aimX: 0, aimZ: 1,
     laserMesh: null, attackIdx: 0,
-    voltaicCd: mod === 'voltaic' ? (1.8 + random() * 1.1) : 0,
+    strafeDir: random() < 0.5 ? -1 : 1,
+    strafeTimer: 1.1 + random() * 1.4,
+    comboLeft: 0,
+    bossPhase: 1,
+    bossArchetype: Math.min(f - 1, BOSS_NAMES.length - 1),
+    burstCount: 0, burstCd: 0,
+    invuln: 0,
+    voltaicCd: mod === 'voltaic' ? (1.4 + random() * 0.9) : 0,
     voltaicCharging: 0,
     sinceDamaged: 0, regenAcc: 0, regenFxCd: 0, trailCd: 0,
   };
@@ -3960,11 +3969,12 @@ function enterRoom(key, entryDir = null) {
   }
 
   // Spawn enemies if room is not cleared
+  room.wavesLeft = 0;
   if (!room.cleared) {
     if (room.type === 'start') {
       // Friendly opening skirmish: 2 scouts well across the room so player sees action immediately & fairly
-      spawnEnemy('stalker', 5.2, -2.0, 0.72);
-      spawnEnemy('stalker', 5.8, 2.2, 0.72);
+      spawnEnemy('stalker', 5.2, -2.0, 0.85);
+      spawnEnemy('stalker', 5.8, 2.2, 0.85);
     } else if (room.type === 'boss') {
       const bx = Math.abs(p.x) > 3 ? -Math.sign(p.x) * 3.5 : 0;
       const bz = Math.abs(p.z) > 2 ? -Math.sign(p.z) * 2.2 : 0;
@@ -3975,8 +3985,10 @@ function enterRoom(key, entryDir = null) {
       addPunch({ trauma: 0.65, shakeAmt: 0.45, lightX: bx, lightZ: bz, lightColor: PALETTE.red, lightIntensity: 4.0 });
       spawnShockwave(bx, 0.14, bz, PALETTE.red, 0.8, 5.2, 0.45);
     } else if (room.type === 'combat') {
-      const count = 3 + Math.min(4, run.floor + Math.floor(random() * 2));
-      const eliteChance = run.floor === 1 ? 0.12 : run.floor === 2 ? 0.26 : Math.min(0.45, 0.34 + (run.floor - 3) * 0.05);
+      const hasReinforcements = (room.layout === 'gauntlet' || room.layout === 'cross') || (run.floor >= 2 && random() < 0.55);
+      room.wavesLeft = hasReinforcements ? 1 : 0;
+      const count = 4 + Math.min(4, run.floor + Math.floor(random() * 2)) - (hasReinforcements ? 1 : 0);
+      const eliteChance = run.floor === 1 ? 0.22 : run.floor === 2 ? 0.34 : Math.min(0.52, 0.40 + (run.floor - 3) * 0.06);
       const maxElites = run.floor === 1 ? 1 : run.floor <= 3 ? 2 : 3;
       const eliteSlots = new Array(count).fill(null);
       let eliteCount = 0;
@@ -3986,7 +3998,7 @@ function enterRoom(key, entryDir = null) {
           eliteCount += 1;
         }
       }
-      if (run.floor >= 2 && eliteCount === 0 && random() < 0.45) {
+      if (eliteCount === 0 && (run.floor >= 2 || random() < 0.55)) {
         const idx = Math.floor(random() * count);
         eliteSlots[idx] = ELITE_MOD_KEYS[Math.floor(random() * ELITE_MOD_KEYS.length)];
         eliteCount = 1;
@@ -3997,12 +4009,18 @@ function enterRoom(key, entryDir = null) {
         for (let tries = 0; tries < 25; tries++) {
           ex = (random() * 2 - 1) * (HALF_W - 2.2);
           ez = (random() * 2 - 1) * (HALF_D - 1.8);
-          if (Math.hypot(ex - p.x, ez - p.z) < 5.2) continue;
+          if (Math.hypot(ex - p.x, ez - p.z) < 5.0) continue;
           if (pillars.some(pl => Math.hypot(ex - pl.x, ez - pl.z) < pl.r + 1.1)) continue;
           break;
         }
-        const roll = random();
-        const kind = roll < 0.48 ? 'stalker' : roll < 0.80 ? 'cultist' : 'brute';
+        // Balanced tactical squads: ensure ranged + frontline mix
+        let kind;
+        if (i === 0) kind = 'cultist';
+        else if (i === 1 && count >= 4) kind = 'brute';
+        else {
+          const roll = random();
+          kind = roll < 0.44 ? 'stalker' : roll < 0.76 ? 'cultist' : 'brute';
+        }
         spawnEnemy(kind, ex, ez, 1, eliteSlots[i]);
       }
       if (eliteCount > 0) {
@@ -4067,7 +4085,8 @@ function updateBossBar() {
   const wrap = $('boss-bar-wrap');
   if (!boss) { wrap.classList.remove('show'); return; }
   wrap.classList.add('show');
-  $('boss-title').textContent = BOSS_NAMES[Math.min(run.floor - 1, BOSS_NAMES.length - 1)];
+  const phaseTag = boss.bossPhase === 3 ? ' · FURY' : boss.bossPhase === 2 ? ' · PHASE II' : '';
+  $('boss-title').textContent = `${BOSS_NAMES[Math.min(run.floor - 1, BOSS_NAMES.length - 1)]}${phaseTag}`;
   $('boss-hp-text').textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
   $('boss-fill').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
 }
@@ -4381,7 +4400,7 @@ function reset() {
       relics: { ...(sp.relics || {}) },
       dmgBonus: sp.dmgBonus || 0,
       phoenixUsed: !!sp.phoenixUsed,
-      atkCd: 0, combo: 0, comboTimer: 0,
+      atkCd: 0, combo: 0, slashCount: 0, comboTimer: 0,
       slashAnim: 0, slashDir: 1,
       dashCd: 0, dashTimer: 0, dashDx: 1, dashDz: 0,
       invuln: 0, hurtFlash: 0, squash: 0, bufSlash: 0, bufDash: 0,
@@ -4412,7 +4431,7 @@ function reset() {
       flasks: startFlasks, maxFlasks: startFlasks,
       relics: {},
       dmgBonus: 0, phoenixUsed: false,
-      atkCd: 0, combo: 0, comboTimer: 0,
+      atkCd: 0, combo: 0, slashCount: 0, comboTimer: 0,
       slashAnim: 0, slashDir: 1,
       dashCd: 0, dashTimer: 0, dashDx: 1, dashDz: 0,
       invuln: 0.4, hurtFlash: 0, squash: 0, bufSlash: 0, bufDash: 0,
@@ -4436,7 +4455,7 @@ function descendNextFloor() {
   const bonus = Math.round((250 + run.floor * 120) * getStats().ashMult);
   score += bonus;
   const prevHp = p.hp;
-  p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.25));
+  p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.20));
   const healed = Math.round(p.hp - prevHp);
   run.rooms = generateFloor(run.floor);
   enterRoom('0,0', null);
@@ -4449,13 +4468,45 @@ function descendNextFloor() {
 }
 
 // --- Combat Actions ---
+function pickSafeSpawnPos(minPlayerDist = 4.6) {
+  let ex = 0, ez = 0;
+  for (let tries = 0; tries < 28; tries++) {
+    ex = (random() * 2 - 1) * (HALF_W - 2.1);
+    ez = (random() * 2 - 1) * (HALF_D - 1.7);
+    if (Math.hypot(ex - p.x, ez - p.z) < minPlayerDist) continue;
+    if (pillars.some(pl => Math.hypot(ex - pl.x, ez - pl.z) < pl.r + 1.15)) continue;
+    return { x: ex, z: ez };
+  }
+  return { x: -Math.sign(p.x || 1) * 5.2, z: -Math.sign(p.z || 1) * 3.0 };
+}
+
+function spawnReinforcementWave(room) {
+  room.wavesLeft = Math.max(0, (room.wavesLeft || 0) - 1);
+  const count = Math.min(4, 2 + Math.floor((run.floor + 1) / 2));
+  const eliteIdx = (run.floor >= 2 || random() < 0.5) ? Math.floor(random() * count) : -1;
+  showToast('Ambush! Reinforcements Incoming!', 2.0);
+  sfx.bossAwaken();
+  addPunch({ trauma: 0.36, shakeAmt: 0.22, lightX: p.x, lightZ: p.z, lightColor: PALETTE.magenta, lightIntensity: 2.8 });
+  for (let i = 0; i < count; i++) {
+    const pos = pickSafeSpawnPos(4.8);
+    const roll = random();
+    const kind = roll < 0.42 ? 'stalker' : roll < 0.74 ? 'cultist' : 'brute';
+    const mod = i === eliteIdx ? ELITE_MOD_KEYS[Math.floor(random() * ELITE_MOD_KEYS.length)] : null;
+    spawnEnemy(kind, pos.x, pos.z, 1, mod);
+  }
+}
+
 function resolveRoomClear() {
   const room = run.rooms[run.curKey];
   if (room.cleared || enemies.length > 0) return;
+  if (room.wavesLeft > 0) {
+    spawnReinforcementWave(room);
+    return;
+  }
   room.cleared = true;
   run.roomsCleared += 1;
   const st = getStats();
-  score += Math.round((room.type === 'boss' ? 400 : 100) * st.ashMult);
+  score += Math.round((room.type === 'boss' ? 450 : 110) * st.ashMult);
   updateDoorsVisual();
   renderMinimap();
   updateBossBar();
@@ -4473,8 +4524,8 @@ function resolveRoomClear() {
   saveRunState();
 }
 
-function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
-  if (e.hp <= 0) return;
+function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false, fromMelee = false) {
+  if (e.hp <= 0 || e.invuln > 0) return;
   const dmg = Math.max(1, Math.round(rawDmg));
   e.hp -= dmg;
   e.sinceDamaged = 0;
@@ -4488,10 +4539,13 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
   spawnDamageNumber(e.x, numY, e.z, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? 'crit' : 'normal');
   if (relicCount('frost') > 0) {
     const wasChilled = e.chill > 0.35;
-    e.chill = 2.2;
+    e.chill = e.kind === 'boss' ? 0.95 : 2.0;
     if (!wasChilled && e.hp > 0) spawnDamageNumber(e.x, numY + 0.92, e.z, 'SLOW', 'slow');
   }
-  const kb = (e.kind === 'boss' ? 2.2 : e.kind === 'brute' ? 4.8 : 9.4) * (e.elite ? 0.62 : 1.0);
+  const hasPoise = (e.kind === 'brute' && (e.state === 'slam' || e.state === 'leap')) || e.kind === 'boss';
+  const kb = hasPoise
+    ? (e.kind === 'boss' ? 0.35 : 0)
+    : (e.kind === 'brute' ? 2.2 : 6.2) * (e.elite ? 0.55 : 1.0);
   e.vx += knockX * kb;
   e.vz += knockZ * kb;
 
@@ -4514,18 +4568,18 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
     lightIntensity: isCrit ? 4.6 : 2.8,
   });
 
-  // Chain Spark relic
-  if (relicCount('chain') > 0 && !e._chained) {
-    let bestE = null, bestD = 5.4;
+  // Chain Spark relic (melee attacks arc lightning to a nearby foe)
+  if (fromMelee && relicCount('chain') > 0 && !e._chained) {
+    let bestE = null, bestD = 5.0;
     for (const o of enemies) {
-      if (o === e || o.hp <= 0) continue;
+      if (o === e || o.hp <= 0 || o.invuln > 0) continue;
       const d = Math.hypot(o.x - e.x, o.z - e.z);
       if (d < bestD) { bestD = d; bestE = o; }
     }
     if (bestE) {
       bestE._chained = true;
       sfx.chainSpark();
-      damageEnemy(bestE, dmg * (0.35 + (relicCount('chain') - 1) * 0.18), 0, 0, false);
+      damageEnemy(bestE, dmg * (0.30 + (relicCount('chain') - 1) * 0.14), 0, 0, false, false);
       bestE._chained = false;
       emitBurst((e.x + bestE.x) / 2, 0.9, (e.z + bestE.z) / 2, PALETTE.cyan, 10, 4.8, 0.28);
       spawnShockwave(bestE.x, 0.22, bestE.z, PALETTE.cyan, 0.3, 1.8, 0.18);
@@ -4538,7 +4592,7 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
     const isBoss = e.kind === 'boss';
     const isElite = !!e.elite;
     const modDef = isElite ? ELITE_MODS[e.elite] : null;
-    // Cancel any active enemy-owned cast telegraphs (e.g. Voltaic pulse interrupted on kill)
+    // Cancel any active enemy-owned cast telegraphs (e.g. Voltaic pulse / Boss casts interrupted on kill)
     for (let i = telegraphs.length - 1; i >= 0; i--) {
       if (telegraphs[i].owner === e) {
         fxGroup.remove(telegraphs[i].mesh.group);
@@ -4572,24 +4626,28 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
     run.kills += 1;
     if (isBoss) run.bossesSlain = (run.bossesSlain || 0) + 1;
 
-    // Volatile Elite: leaves a telegraphed fiery detonation on death
+    // Volatile Elite: leaves a telegraphed fiery detonation + shrapnel embers on death
     if (e.elite === 'volatile') {
       const vx = e.x, vz = e.z, vDmg = Math.round(e.dmg * 1.25);
       sfx.volatileArm();
       spawnDamageNumber(vx, 2.35, vz, 'VOLATILE!', 'elite');
-      addTelegraph('circle', vx, vz, 3.25, 1.15, () => {
+      addTelegraph('circle', vx, vz, 3.45, 0.95, () => {
         emitBurst(vx, 0.5, vz, PALETTE.orange, 36, 9.2, 0.56);
         emitBurst(vx, 0.7, vz, PALETTE.red, 18, 7.6, 0.48);
-        spawnShockwave(vx, 0.18, vz, PALETTE.orange, 0.5, 3.6, 0.30);
-        spawnShockwave(vx, 0.24, vz, PALETTE.yellow, 0.35, 2.6, 0.24);
+        spawnShockwave(vx, 0.18, vz, PALETTE.orange, 0.5, 3.8, 0.30);
+        spawnShockwave(vx, 0.24, vz, PALETTE.yellow, 0.35, 2.8, 0.24);
         sfx.volatileBoom();
         addPunch({ trauma: 0.78, shakeAmt: 0.52, lightX: vx, lightZ: vz, lightColor: PALETTE.orange, lightIntensity: 5.5 });
-        if (Math.hypot(p.x - vx, p.z - vz) < 3.3) damagePlayer(vDmg, vx, vz);
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2 + 0.25;
+          fireProjectile(false, vx + Math.cos(ang) * 0.7, vz + Math.sin(ang) * 0.7, Math.cos(ang) * 8.8, Math.sin(ang) * 8.8, Math.round(vDmg * 0.65), 0.28, MAT.bossOrb);
+        }
+        if (Math.hypot(p.x - vx, p.z - vz) < 3.5) damagePlayer(vDmg, vx, vz);
         for (const o of [...enemies]) {
           const od = Math.hypot(o.x - vx, o.z - vz);
-          if (od < 3.3 + o.radius) {
+          if (od < 3.5 + o.radius) {
             const l = od || 1;
-            damageEnemy(o, Math.round(vDmg * 1.1), (o.x - vx) / l, (o.z - vz) / l, false);
+            damageEnemy(o, Math.round(vDmg * 1.0), (o.x - vx) / l, (o.z - vz) / l, false);
           }
         }
       }, 0, 1, 'volatile', null);
@@ -4602,23 +4660,23 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
     if (isElite) {
       const ashOrbs = 3;
       for (let i = 0; i < ashOrbs; i++) spawnPickup('ash', e.x, e.z, Math.max(1, Math.ceil(totalAsh / ashOrbs)));
-      if (random() < 0.45) spawnPickup('hp', e.x, e.z, 22);
+      if (random() < 0.35) spawnPickup('hp', e.x, e.z, 16);
       const bonusRoll = random();
-      if (bonusRoll < 0.22) {
+      if (bonusRoll < 0.20) {
         spawnPickup('relic', e.x, e.z, 1);
         showToast('Elite dropped a Relic!', 2.2);
-      } else if (bonusRoll < 0.60) {
+      } else if (bonusRoll < 0.50) {
         spawnPickup('flask', e.x, e.z, 1);
         showToast('Elite dropped a Healing Flask!', 2.0);
       }
     } else {
       spawnPickup('ash', e.x, e.z, totalAsh);
-      if (random() < (isBoss ? 1.0 : 0.18)) spawnPickup('hp', e.x, e.z, 18);
+      if (random() < (isBoss ? 1.0 : 0.14)) spawnPickup('hp', e.x, e.z, 14);
     }
     // Vampiric Fang heal
     if (relicCount('vamp') > 0) {
       const prevHp = p.hp;
-      p.hp = Math.min(p.maxHp, p.hp + 6 + (relicCount('vamp') - 1) * 4);
+      p.hp = Math.min(p.maxHp, p.hp + 4 + (relicCount('vamp') - 1) * 3);
       const healed = Math.round(p.hp - prevHp);
       if (healed > 0) spawnDamageNumber(p.x, 1.85, p.z, `+${healed} HP`, 'heal');
     }
@@ -4633,7 +4691,7 @@ function damagePlayer(rawDmg, srcX, srcZ) {
   const dmg = Math.max(1, Math.round(rawDmg * st.dmgReduce));
   p.hp -= dmg;
   spawnDamageNumber(p.x, 1.85, p.z, `-${dmg}`, 'player');
-  p.invuln = 0.85;
+  p.invuln = 0.62;
   p.hurtFlash = 0.24;
   p.squash = -0.85;
   const dx = p.x - srcX, dz = p.z - srcZ, len = Math.hypot(dx, dz) || 1;
@@ -4662,7 +4720,7 @@ function damagePlayer(rawDmg, srcX, srcZ) {
     // Phoenix Ember revive?
     if ((meta.skills.phoenix || 0) >= 1 && !p.phoenixUsed) {
       p.phoenixUsed = true;
-      p.hp = Math.round(p.maxHp * 0.45);
+      p.hp = Math.round(p.maxHp * 0.40);
       spawnDamageNumber(p.x, 2.2, p.z, `+${p.hp} HP`, 'heal');
       p.invuln = 1.6;
       emitBurst(p.x, 1.0, p.z, PALETTE.yellow, 48, 9.5, 0.78);
@@ -4718,7 +4776,8 @@ function fireProjectile(fromPlayer, x, z, vx, vz, dmg, radius, mat, pierce = fal
 function performSlash() {
   const st = getStats();
   p.atkCd = st.atkCd;
-  p.combo = (p.combo + 1) % 3;
+  p.combo = (p.combo % 3) + 1;
+  p.slashCount = (p.slashCount || 0) + 1;
   p.comboTimer = 1.25;
   p.slashAnim = 0.16;
   p.slashDir = -p.slashDir;
@@ -4747,17 +4806,17 @@ function performSlash() {
     }
   }
 
-  // Visual slash arc
-  const waveMod = relicCount('twin') > 0 ? 2 : 3;
-  const firesWave = ((p.combo + 1) % waveMod === 0 || p.combo === 0);
+  // Visual slash arc — true 3rd combo hit fires Ember Wave (or every 2nd slash with Twin Ember)
+  const isFinisher = p.combo === 3;
+  const firesWave = relicCount('twin') > 0 ? (p.slashCount % 2 === 0) : isFinisher;
   slashArcMesh.visible = true;
   slashArcMesh.material = firesWave ? MAT.slashCritArc : MAT.slashArc;
   slashArcMesh.position.set(p.x, 0.88, p.z);
   slashArcMesh.rotation.z = Math.atan2(-dirZ, dirX);
-  slashArcMesh.scale.setScalar(firesWave ? 1.14 : 1.0);
+  slashArcMesh.scale.setScalar(firesWave ? 1.12 : 0.96);
   slashArcMesh.material.opacity = 0.95;
   p.squash = 0.55;
-  sfx.slash(p.combo, firesWave);
+  sfx.slash(p.combo % 3, firesWave);
   addPunch({
     trauma: firesWave ? 0.24 : 0.14,
     shakeAmt: firesWave ? 0.14 : 0.08,
@@ -4769,19 +4828,19 @@ function performSlash() {
   });
 
   // Small forward lunge
-  p.vx += dirX * 3.4;
-  p.vz += dirZ * 3.4;
+  p.vx += dirX * 2.9;
+  p.vz += dirZ * 2.9;
 
-  const baseDmg = 19 * st.dmgMult * (p.combo === 0 ? 1.28 : 1.0);
-  const range = 3.25;
+  const baseDmg = 16 * st.dmgMult * (isFinisher ? 1.30 : 1.0);
+  const range = 2.85;
   for (const e of [...enemies]) {
     const dx = e.x - p.x, dz = e.z - p.z;
     const d = Math.hypot(dx, dz);
     if (d <= range + e.radius) {
       const dot = (dx * dirX + dz * dirZ) / (d || 1);
-      if (dot > 0.18 || d < 1.35) {
+      if (dot > 0.24 || d < 1.25) {
         const isCrit = random() < st.critChance;
-        damageEnemy(e, baseDmg * (isCrit ? 1.75 : 1), dx / (d || 1), dz / (d || 1), isCrit);
+        damageEnemy(e, baseDmg * (isCrit ? 1.65 : 1), dx / (d || 1), dz / (d || 1), isCrit, true);
       }
     }
   }
@@ -4800,14 +4859,14 @@ function performSlash() {
       score += Math.round(25 * st.ashMult);
       if (random() < 0.55) spawnPickup('xp', u.x, u.z, 8);
       if (random() < 0.35) spawnPickup('ash', u.x, u.z, 2);
-      if (random() < 0.16) spawnPickup('hp', u.x, u.z, 12);
+      if (random() < 0.12) spawnPickup('hp', u.x, u.z, 10);
     }
   }
 
   // 3rd combo hit (or 2nd with Twin Ember) fires piercing Ember Wave!
   if (firesWave) {
-    const waveDmg = 18 * st.dmgMult * (1 + relicCount('twin') * 0.25);
-    fireProjectile(true, p.x + dirX * 1.1, p.z + dirZ * 1.1, dirX * 16.5, dirZ * 16.5, waveDmg, 1.0, MAT.wave, true, true);
+    const waveDmg = 15 * st.dmgMult * (1 + relicCount('twin') * 0.20);
+    fireProjectile(true, p.x + dirX * 1.1, p.z + dirZ * 1.1, dirX * 16.0, dirZ * 16.0, waveDmg, 0.92, MAT.wave, true, true);
   }
 }
 
@@ -5018,17 +5077,17 @@ function update(dt) {
   for (const tr of traps) {
     tr.t += dt;
     tr.hitCd = Math.max(0, tr.hitCd - dt);
-    const cycle = tr.t % 3.8;
+    const cycle = tr.t % 3.2;
     const prev = tr.state;
-    if (cycle < 2.2) { tr.state = 'idle'; tr.base.material = MAT.trapIdle; tr.spikeGroup.position.y = 0; }
-    else if (cycle < 2.95) { tr.state = 'warn'; tr.base.material = MAT.trapWarn; tr.spikeGroup.position.y = 0.08; }
+    if (cycle < 1.75) { tr.state = 'idle'; tr.base.material = MAT.trapIdle; tr.spikeGroup.position.y = 0; }
+    else if (cycle < 2.40) { tr.state = 'warn'; tr.base.material = MAT.trapWarn; tr.spikeGroup.position.y = 0.08; }
     else {
       tr.state = 'active'; tr.base.material = MAT.trapWarn; tr.spikeGroup.position.y = 0.65;
       if (prev !== 'active') sfx.spikeSnap();
       if (tr.hitCd <= 0) {
         if (Math.hypot(p.x - tr.x, p.z - tr.z) < tr.r + 0.32) {
-          damagePlayer(14, tr.x, tr.z);
-          tr.hitCd = 0.5;
+          damagePlayer(20, tr.x, tr.z);
+          tr.hitCd = 0.45;
         }
         for (const e of [...enemies]) {
           if (Math.hypot(e.x - tr.x, e.z - tr.z) < tr.r + e.radius * 0.7) {
@@ -5057,11 +5116,14 @@ function update(dt) {
   for (const e of [...enemies]) {
     e.flash = Math.max(0, e.flash - dt);
     e.chill = Math.max(0, e.chill - dt);
+    e.invuln = Math.max(0, (e.invuln || 0) - dt);
     const eOnFrost = frostPatches.length > 0 && frostPatches.some(fp => Math.hypot(e.x - fp.x, e.z - fp.z) < fp.r);
-    const slowMult = (e.chill > 0 ? 0.65 : 1.0) * (eOnFrost ? 0.85 : 1.0);
+    const chillFactor = e.chill > 0 ? (e.kind === 'boss' ? 0.85 : 0.70) : 1.0;
+    const slowMult = chillFactor * (eOnFrost ? 0.88 : 1.0);
     const dx = p.x - e.x, dz = p.z - e.z;
     const dist = Math.hypot(dx, dz) || 0.001;
     const nx = dx / dist, nz = dz / dist;
+    const perpX = -nz, perpZ = nx;
 
     // Knockback damping
     e.vx = THREE.MathUtils.damp(e.vx, 0, 10, dt);
@@ -5075,51 +5137,95 @@ function update(dt) {
       if (e.timer <= 0) { e.mesh.scale.setScalar(e.baseScale || 1); e.state = 'chase'; }
     } else if (e.kind === 'stalker') {
       e.cd -= dt;
+      e.strafeTimer -= dt;
+      if (e.strafeTimer <= 0) { e.strafeDir = -e.strafeDir; e.strafeTimer = 1.0 + random() * 1.2; }
       if (e.state === 'chase') {
-        e.x += nx * e.speed * slowMult * dt;
-        e.z += nz * e.speed * slowMult * dt;
+        // Flank/weave laterally as they close in so packs surround the player
+        const flankW = dist > 2.6 ? 0.55 * e.strafeDir : 0.15 * e.strafeDir;
+        const mvX = nx + perpX * flankW, mvZ = nz + perpZ * flankW;
+        const mvL = Math.hypot(mvX, mvZ) || 1;
+        e.x += (mvX / mvL) * e.speed * slowMult * dt;
+        e.z += (mvZ / mvL) * e.speed * slowMult * dt;
         e.mesh.rotation.y = Math.atan2(nx, nz);
-        if (dist < 3.4 && e.cd <= 0) {
-          e.state = 'windup'; e.timer = 0.42 * e.windupMult; e.aimX = nx; e.aimZ = nz;
+        if (dist < 4.2 && e.cd <= 0) {
+          e.state = 'windup'; e.timer = 0.35 * e.windupMult;
+          // Predictive lead aim toward player movement
+          const leadX = (p.x + p.vx * 0.18) - e.x, leadZ = (p.z + p.vz * 0.18) - e.z;
+          const leadL = Math.hypot(leadX, leadZ) || 1;
+          e.aimX = leadX / leadL; e.aimZ = leadZ / leadL;
+          e.comboLeft = (run.floor >= 2 || e.elite === 'swift') ? 1 : 0;
           e.mesh.userData.warnRing.visible = true;
         }
       } else if (e.state === 'windup') {
         e.timer -= dt;
+        e.mesh.rotation.y = Math.atan2(e.aimX, e.aimZ);
         if (e.timer <= 0) {
           e.mesh.userData.warnRing.visible = false;
-          e.state = 'lunge'; e.timer = 0.26;
-          const lungeSpd = 14.5 * (e.elite === 'swift' ? 1.18 : 1.0);
+          e.state = 'lunge'; e.timer = 0.25;
+          const lungeSpd = 16.8 * (e.elite === 'swift' ? 1.18 : 1.0);
           e.vx = e.aimX * lungeSpd * slowMult; e.vz = e.aimZ * lungeSpd * slowMult;
         }
       } else if (e.state === 'lunge') {
         e.timer -= dt;
-        if (dist < e.radius + 0.56) damagePlayer(e.dmg, e.x, e.z);
-        if (e.timer <= 0) { e.state = 'chase'; e.cd = 1.05 * e.cdMult; }
+        if (dist < e.radius + 0.58) damagePlayer(e.dmg, e.x, e.z);
+        if (e.timer <= 0) {
+          if (e.comboLeft > 0 && dist < 5.0 && dist > 1.2) {
+            e.comboLeft -= 1;
+            e.state = 'windup'; e.timer = 0.24 * e.windupMult;
+            e.aimX = nx; e.aimZ = nz;
+            e.mesh.userData.warnRing.visible = true;
+          } else {
+            e.state = 'chase'; e.cd = 0.85 * e.cdMult;
+          }
+        }
       }
     } else if (e.kind === 'cultist') {
       e.cd -= dt;
+      e.strafeTimer -= dt;
+      if (e.strafeTimer <= 0) { e.strafeDir = -e.strafeDir; e.strafeTimer = 1.2 + random() * 1.4; }
       e.mesh.rotation.y = Math.atan2(nx, nz);
       if (e.state === 'chase') {
-        const moveDir = dist < 4.8 ? -0.75 : dist > 7.8 ? 1.0 : 0.2;
-        e.x += nx * e.speed * slowMult * moveDir * dt;
-        e.z += nz * e.speed * slowMult * moveDir * dt;
+        const radial = dist < 4.4 ? -0.85 : dist > 7.6 ? 0.9 : 0.0;
+        const mvX = nx * radial + perpX * 0.78 * e.strafeDir;
+        const mvZ = nz * radial + perpZ * 0.78 * e.strafeDir;
+        const mvL = Math.hypot(mvX, mvZ) || 1;
+        e.x += (mvX / mvL) * e.speed * slowMult * dt;
+        e.z += (mvZ / mvL) * e.speed * slowMult * dt;
         if (e.cd <= 0) {
-          e.state = 'aim'; e.timer = 0.65 * e.windupMult; e.aimX = nx; e.aimZ = nz;
+          e.state = 'aim'; e.timer = 0.54 * e.windupMult;
+          const leadX = (p.x + p.vx * 0.22) - e.x, leadZ = (p.z + p.vz * 0.22) - e.z;
+          const leadL = Math.hypot(leadX, leadZ) || 1;
+          e.aimX = leadX / leadL; e.aimZ = leadZ / leadL;
         }
       } else if (e.state === 'aim') {
         e.timer -= dt;
+        // Track gently during first half of aim
+        if (e.timer > 0.22) {
+          e.aimX = THREE.MathUtils.damp(e.aimX, nx, 5, dt);
+          e.aimZ = THREE.MathUtils.damp(e.aimZ, nz, 5, dt);
+          const al = Math.hypot(e.aimX, e.aimZ) || 1;
+          e.aimX /= al; e.aimZ /= al;
+        }
         if (e.laserMesh) {
           e.laserMesh.visible = true;
-          e.laserMesh.scale.z = Math.min(11, dist + 2);
+          e.laserMesh.scale.z = Math.min(12, dist + 2.5);
           e.laserMesh.position.set(e.x + e.aimX * (e.laserMesh.scale.z / 2), 0.72, e.z + e.aimZ * (e.laserMesh.scale.z / 2));
           e.laserMesh.rotation.y = Math.atan2(e.aimX, e.aimZ);
         }
         if (e.timer <= 0) {
           if (e.laserMesh) e.laserMesh.visible = false;
-          const spd = (9.5 + run.floor * 0.7) * (e.elite === 'swift' ? 1.15 : 1.0);
-          fireProjectile(false, e.x + e.aimX * 0.6, e.z + e.aimZ * 0.6, e.aimX * spd, e.aimZ * spd, e.dmg, 0.30, MAT.enemyOrb);
+          const baseAng = Math.atan2(e.aimZ, e.aimX);
+          const spd = (10.5 + run.floor * 0.85) * (e.elite === 'swift' ? 1.15 : 1.0);
+          // 3-orb spread fan (5-orb fan on Floor 3+ or Elites on Floor 2+)
+          const spreadCount = (run.floor >= 3 || (e.elite && run.floor >= 2)) ? 5 : 3;
+          const step = spreadCount === 5 ? 0.21 : 0.24;
+          const half = (spreadCount - 1) / 2;
+          for (let k = 0; k < spreadCount; k++) {
+            const a = baseAng + (k - half) * step;
+            fireProjectile(false, e.x + Math.cos(a) * 0.6, e.z + Math.sin(a) * 0.6, Math.cos(a) * spd, Math.sin(a) * spd, e.dmg, 0.30, MAT.enemyOrb);
+          }
           sfx.cultistFire();
-          e.state = 'chase'; e.cd = Math.max(1.2, 2.0 - run.floor * 0.12) * e.cdMult;
+          e.state = 'chase'; e.cd = Math.max(0.95, 1.55 - run.floor * 0.12) * e.cdMult;
         }
       }
     } else if (e.kind === 'brute') {
@@ -5128,69 +5234,212 @@ function update(dt) {
       if (e.state === 'chase') {
         e.x += nx * e.speed * slowMult * dt;
         e.z += nz * e.speed * slowMult * dt;
-        if (dist < 3.6 && e.cd <= 0) {
-          const slamDur = 0.85 * e.windupMult;
+        // Gap-closing leap charge from medium distance, or immediate shockwave slam up close
+        if (dist < 4.0 && e.cd <= 0) {
+          const slamDur = 0.70 * e.windupMult;
           e.state = 'slam'; e.timer = slamDur;
-          const sx = e.x, sz = e.z;
-          addTelegraph('circle', sx, sz, 3.1, slamDur, () => {
-            emitBurst(sx, 0.4, sz, PALETTE.orange, 28, 8.2, 0.48);
-            spawnShockwave(sx, 0.16, sz, PALETTE.orange, 0.5, 3.4, 0.28);
+          const sx = e.x + nx * Math.min(1.1, dist * 0.35), sz = e.z + nz * Math.min(1.1, dist * 0.35);
+          e.aimX = sx; e.aimZ = sz;
+          addTelegraph('circle', sx, sz, 3.35, slamDur, () => {
+            if (e.hp <= 0) return;
+            emitBurst(sx, 0.4, sz, PALETTE.orange, 32, 8.8, 0.5);
+            spawnShockwave(sx, 0.16, sz, PALETTE.orange, 0.5, 3.7, 0.28);
             sfx.slam(true);
-            addPunch({ trauma: 0.68, shakeAmt: 0.44, lightX: sx, lightZ: sz, lightColor: PALETTE.orange, lightIntensity: 4.5 });
-            if (Math.hypot(p.x - sx, p.z - sz) < 3.15) damagePlayer(e.dmg, sx, sz);
-          });
+            addPunch({ trauma: 0.72, shakeAmt: 0.46, lightX: sx, lightZ: sz, lightColor: PALETTE.orange, lightIntensity: 4.8 });
+            if (Math.hypot(p.x - sx, p.z - sz) < 3.4) damagePlayer(e.dmg, sx, sz);
+            // Radial fissure shock-orbs on impact
+            const fissures = (run.floor >= 2 || e.elite) ? 6 : 4;
+            const fOff = Math.atan2(p.z - sz, p.x - sx);
+            const fSpd = 8.4 + run.floor * 0.55;
+            for (let k = 0; k < fissures; k++) {
+              const ang = fOff + (k / fissures) * Math.PI * 2;
+              fireProjectile(false, sx + Math.cos(ang) * 0.85, sz + Math.sin(ang) * 0.85, Math.cos(ang) * fSpd, Math.sin(ang) * fSpd, Math.round(e.dmg * 0.68), 0.28, MAT.bossOrb);
+            }
+          }, 0, 1, 'default', e);
+        } else if (dist >= 4.0 && dist < 8.2 && e.cd <= 0) {
+          e.state = 'leap'; e.timer = 0.42 * e.windupMult;
+          e.aimX = nx; e.aimZ = nz;
+          e.mesh.userData.warnRing.visible = true;
+        }
+      } else if (e.state === 'leap') {
+        e.timer -= dt;
+        if (e.timer <= 0) {
+          e.mesh.userData.warnRing.visible = false;
+          e.vx = e.aimX * 16.5 * slowMult; e.vz = e.aimZ * 16.5 * slowMult;
+          const slamDur = 0.56 * e.windupMult;
+          e.state = 'slam'; e.timer = slamDur;
+          const sx = THREE.MathUtils.clamp(e.x + e.aimX * 2.4, -HALF_W + 1.3, HALF_W - 1.3);
+          const sz = THREE.MathUtils.clamp(e.z + e.aimZ * 2.4, -HALF_D + 1.3, HALF_D - 1.3);
+          e.aimX = sx; e.aimZ = sz;
+          addTelegraph('circle', sx, sz, 3.25, slamDur, () => {
+            if (e.hp <= 0) return;
+            emitBurst(sx, 0.4, sz, PALETTE.orange, 32, 8.8, 0.5);
+            spawnShockwave(sx, 0.16, sz, PALETTE.orange, 0.5, 3.6, 0.28);
+            sfx.slam(true);
+            addPunch({ trauma: 0.72, shakeAmt: 0.46, lightX: sx, lightZ: sz, lightColor: PALETTE.orange, lightIntensity: 4.8 });
+            if (Math.hypot(p.x - sx, p.z - sz) < 3.3) damagePlayer(e.dmg, sx, sz);
+            const fissures = (run.floor >= 2 || e.elite) ? 6 : 4;
+            const fOff = Math.atan2(p.z - sz, p.x - sx);
+            const fSpd = 8.4 + run.floor * 0.55;
+            for (let k = 0; k < fissures; k++) {
+              const ang = fOff + (k / fissures) * Math.PI * 2;
+              fireProjectile(false, sx + Math.cos(ang) * 0.85, sz + Math.sin(ang) * 0.85, Math.cos(ang) * fSpd, Math.sin(ang) * fSpd, Math.round(e.dmg * 0.68), 0.28, MAT.bossOrb);
+            }
+          }, 0, 1, 'default', e);
         }
       } else if (e.state === 'slam') {
         e.timer -= dt;
-        if (e.timer <= 0) { e.state = 'chase'; e.cd = 1.65 * e.cdMult; }
+        // Step smoothly toward slam center during windup
+        e.x = THREE.MathUtils.damp(e.x, e.aimX, 5.5, dt);
+        e.z = THREE.MathUtils.damp(e.z, e.aimZ, 5.5, dt);
+        if (e.timer <= 0) { e.state = 'chase'; e.cd = 1.30 * e.cdMult; }
       }
     } else if (e.kind === 'boss') {
-      const phase2 = e.hp < e.maxHp * 0.5;
+      // Three-Phase Boss Escalation (Phase 1: 100-65%, Phase 2: 65-30%, Phase 3 Fury: <30%)
+      const hpRatio = e.hp / e.maxHp;
+      const targetPhase = hpRatio < 0.30 ? 3 : hpRatio < 0.65 ? 2 : 1;
+      if (targetPhase > e.bossPhase && e.state !== 'phaseShift') {
+        e.bossPhase = targetPhase;
+        e.state = 'phaseShift';
+        e.timer = 0.78;
+        e.invuln = 0.82;
+        e._pendingAction = null;
+        e.mesh.userData.warnRing.visible = true;
+        // Cancel previous cast telegraphs cleanly before roaring
+        for (let ti = telegraphs.length - 1; ti >= 0; ti--) {
+          if (telegraphs[ti].owner === e) {
+            fxGroup.remove(telegraphs[ti].mesh.group);
+            telegraphs.splice(ti, 1);
+          }
+        }
+        const bName = BOSS_NAMES[e.bossArchetype] || 'THE BOSS';
+        showToast(targetPhase === 2 ? `${bName} ENTERS PHASE II!` : `${bName} UNLEASHES ASHEN FURY!`, 2.4);
+        sfx.bossAwaken();
+        updateBossBar();
+        addPunch({ trauma: 0.9, shakeAmt: 0.6, flashColor: PALETTE.red, flashAlpha: 0.32, flashDecay: 4.0, flashMode: 'pulse', lightX: e.x, lightZ: e.z, lightColor: PALETTE.red, lightIntensity: 6.0 });
+        const rx = e.x, rz = e.z;
+        addTelegraph('circle', rx, rz, 4.4, 0.76, () => {
+          if (e.hp <= 0) return;
+          emitBurst(rx, 0.8, rz, PALETTE.red, 44, 10.0, 0.62);
+          spawnShockwave(rx, 0.2, rz, PALETTE.red, 0.6, 5.2, 0.36);
+          spawnShockwave(rx, 0.24, rz, PALETTE.yellow, 0.4, 3.8, 0.28);
+          sfx.slam(true);
+          addPunch({ trauma: 0.85, shakeAmt: 0.56, lightX: rx, lightZ: rz, lightColor: PALETTE.red, lightIntensity: 6.2 });
+          if (Math.hypot(p.x - rx, p.z - rz) < 4.45) damagePlayer(Math.round(e.dmg * 1.1), rx, rz);
+          const ringN = targetPhase === 3 ? 16 : 12;
+          const rSpd = targetPhase === 3 ? 11.2 : 9.6;
+          for (let k = 0; k < ringN; k++) {
+            const a = (k / ringN) * Math.PI * 2;
+            fireProjectile(false, rx + Math.cos(a) * 1.2, rz + Math.sin(a) * 1.2, Math.cos(a) * rSpd, Math.sin(a) * rSpd, Math.round(e.dmg * 0.8), 0.34, MAT.bossOrb);
+          }
+          // Summon phase adds (capped so arena stays fair and readable)
+          const nonBossCount = enemies.filter(o => o.kind !== 'boss').length;
+          if (nonBossCount < 2) {
+            const summons = targetPhase === 2
+              ? (e.bossArchetype === 0 ? ['stalker', 'stalker']
+                : e.bossArchetype === 1 ? ['brute', 'stalker']
+                : e.bossArchetype === 2 ? ['cultist', 'cultist']
+                : ['cultist', 'brute'])
+              : (e.bossArchetype >= 2 ? ['stalker', 'cultist'] : ['stalker', 'stalker']);
+            for (let si = 0; si < summons.length; si++) {
+              const pos = pickSafeSpawnPos(4.5);
+              const mod = (targetPhase === 3 && e.bossArchetype >= 3 && si === 0) ? 'swift' : null;
+              spawnEnemy(summons[si], pos.x, pos.z, 0.72, mod);
+            }
+          }
+        }, 0, 1, 'volatile', e);
+      }
+
+      const ph = e.bossPhase;
+      const spdBoost = ph === 3 ? 1.38 : ph === 2 ? 1.20 : 1.0;
+      const cdBase = ph === 3 ? 0.72 : ph === 2 ? 1.02 : 1.32;
       e.cd -= dt;
       e.mesh.rotation.y = Math.atan2(nx, nz);
-      if (e.state === 'chase') {
-        e.x += nx * e.speed * (phase2 ? 1.25 : 1) * slowMult * dt;
-        e.z += nz * e.speed * (phase2 ? 1.25 : 1) * slowMult * dt;
+
+      if (e.state === 'phaseShift') {
+        e.timer -= dt;
+        if (e.timer <= 0) {
+          e.mesh.userData.warnRing.visible = false;
+          e.state = 'chase';
+          e.cd = 0.55;
+        }
+      } else if (e.state === 'chase') {
+        e.x += nx * e.speed * spdBoost * slowMult * dt;
+        e.z += nz * e.speed * spdBoost * slowMult * dt;
         if (e.cd <= 0) {
-          e.attackIdx = (e.attackIdx + 1) % 3;
+          e.attackIdx = (e.attackIdx + 1) % 5;
           if (e.attackIdx === 0) {
-            // Attack 1: Radial Ember Volley
-            e.state = 'cast'; e.timer = 0.55;
+            // Attack 1: Staggered Spiral Ember Volleys (2 rings P1/P2, 3 rings P3)
+            e.state = 'volley'; e.timer = 0.42;
+            e.burstCount = ph === 3 ? 3 : 2;
+            e.burstCd = 0;
+            e._volleyOff = Math.atan2(dz, dx);
             e.mesh.userData.warnRing.visible = true;
-            e._pendingAction = () => {
-              const count = phase2 ? 12 : 8;
-              const off = random() * 0.5;
-              const spd = phase2 ? 9.5 : 8.0;
-              for (let i = 0; i < count; i++) {
-                const a = off + (i / count) * Math.PI * 2;
-                fireProjectile(false, e.x + Math.cos(a) * 1.1, e.z + Math.sin(a) * 1.1, Math.cos(a) * spd, Math.sin(a) * spd, e.dmg - 4, 0.34, MAT.bossOrb);
-              }
-              sfx.slam(false);
-              addPunch({ trauma: 0.42, shakeAmt: 0.26, lightX: e.x, lightZ: e.z, lightColor: PALETTE.orange, lightIntensity: 3.5 });
-            };
           } else if (e.attackIdx === 1) {
-            // Attack 2: Telegraphed Dash Cleave
-            e.state = 'dashWindup'; e.timer = 0.65;
-            e.aimX = nx; e.aimZ = nz;
-            const ang = Math.atan2(nx, nz);
-            addTelegraph('lane', e.x, e.z, 1.15, 0.65, null, ang, 8.5);
-          } else {
-            // Attack 3: Ash Meteor Barrage
-            e.state = 'cast'; e.timer = 0.45;
+            // Attack 2: Chained Dash Cleave (1 dash P1, 2 dashes P2, 3 dashes P3) + Cleave Nova
+            e.comboLeft = ph - 1;
+            e.state = 'dashWindup'; e.timer = ph === 3 ? 0.46 : 0.54;
+            const leadX = (p.x + p.vx * 0.22) - e.x, leadZ = (p.z + p.vz * 0.22) - e.z;
+            const leadL = Math.hypot(leadX, leadZ) || 1;
+            e.aimX = leadX / leadL; e.aimZ = leadZ / leadL;
+            const ang = Math.atan2(e.aimX, e.aimZ);
+            addTelegraph('lane', e.x, e.z, 1.32, e.timer, null, ang, 10.2, 'default', e);
+          } else if (e.attackIdx === 2) {
+            // Attack 3: Predictive Ash Meteor Barrage
+            e.state = 'cast'; e.timer = 0.36;
             e._pendingAction = () => {
-              const meteors = phase2 ? 5 : 3;
+              const extra = e.bossArchetype === 1 ? 2 : 0;
+              const meteors = (ph === 3 ? 8 : ph === 2 ? 6 : 4) + extra;
+              const warnDur = ph === 3 ? 0.68 : ph === 2 ? 0.76 : 0.84;
               for (let i = 0; i < meteors; i++) {
-                const mx2 = i === 0 ? p.x : THREE.MathUtils.clamp(p.x + (random() * 2 - 1) * 5.8, -HALF_W + 1.8, HALF_W - 1.8);
-                const mz2 = i === 0 ? p.z : THREE.MathUtils.clamp(p.z + (random() * 2 - 1) * 4.2, -HALF_D + 1.5, HALF_D - 1.5);
-                addTelegraph('circle', mx2, mz2, 2.0, 0.95, () => {
+                let mx2, mz2;
+                if (i === 0) { mx2 = p.x; mz2 = p.z; }
+                else if (i === 1) {
+                  mx2 = THREE.MathUtils.clamp(p.x + p.vx * 0.55, -HALF_W + 1.8, HALF_W - 1.8);
+                  mz2 = THREE.MathUtils.clamp(p.z + p.vz * 0.55, -HALF_D + 1.5, HALF_D - 1.5);
+                } else {
+                  mx2 = THREE.MathUtils.clamp(p.x + (random() * 2 - 1) * 6.4, -HALF_W + 1.8, HALF_W - 1.8);
+                  mz2 = THREE.MathUtils.clamp(p.z + (random() * 2 - 1) * 4.6, -HALF_D + 1.5, HALF_D - 1.5);
+                }
+                addTelegraph('circle', mx2, mz2, 2.2, warnDur, () => {
+                  if (e.hp <= 0) return;
                   emitBurst(mx2, 0.5, mz2, PALETTE.yellow, 24, 7.6, 0.48);
-                  spawnShockwave(mx2, 0.16, mz2, PALETTE.yellow, 0.4, 2.4, 0.26);
+                  spawnShockwave(mx2, 0.16, mz2, PALETTE.yellow, 0.4, 2.55, 0.26);
                   sfx.slam(false);
-                  addPunch({ trauma: 0.52, shakeAmt: 0.34, lightX: mx2, lightZ: mz2, lightColor: PALETTE.yellow, lightIntensity: 4.0 });
-                  if (Math.hypot(p.x - mx2, p.z - mz2) < 2.15) damagePlayer(e.dmg, mx2, mz2);
-                });
+                  addPunch({ trauma: 0.48, shakeAmt: 0.30, lightX: mx2, lightZ: mz2, lightColor: PALETTE.yellow, lightIntensity: 3.8 });
+                  if (Math.hypot(p.x - mx2, p.z - mz2) < 2.3) damagePlayer(e.dmg, mx2, mz2);
+                }, 0, 1, 'default', e);
               }
             };
+          } else if (e.attackIdx === 3) {
+            // Attack 4: Infernal Nova Leap Slam (closes distance + expanding fire ring)
+            const slamDur = ph === 3 ? 0.64 : 0.76;
+            const leapD = Math.min(4.8, Math.max(0, dist - 1.4));
+            const sx = THREE.MathUtils.clamp(e.x + nx * leapD, -HALF_W + 1.6, HALF_W - 1.6);
+            const sz = THREE.MathUtils.clamp(e.z + nz * leapD, -HALF_D + 1.6, HALF_D - 1.6);
+            e.state = 'bossSlam'; e.timer = slamDur; e.aimX = sx; e.aimZ = sz;
+            const slamR = e.bossArchetype === 1 ? 4.0 : 3.6;
+            addTelegraph('circle', sx, sz, slamR, slamDur, () => {
+              if (e.hp <= 0) return;
+              emitBurst(sx, 0.6, sz, PALETTE.orange, 40, 9.5, 0.55);
+              spawnShockwave(sx, 0.18, sz, PALETTE.orange, 0.5, slamR + 0.5, 0.32);
+              sfx.slam(true);
+              addPunch({ trauma: 0.78, shakeAmt: 0.5, lightX: sx, lightZ: sz, lightColor: PALETTE.orange, lightIntensity: 5.4 });
+              if (Math.hypot(p.x - sx, p.z - sz) < slamR + 0.1) damagePlayer(Math.round(e.dmg * 1.15), sx, sz);
+              const orbs = ph === 3 ? 12 : ph === 2 ? 10 : 8;
+              const oSpd = ph === 3 ? 10.6 : 9.0;
+              const oOff = Math.atan2(p.z - sz, p.x - sx);
+              for (let k = 0; k < orbs; k++) {
+                const a = oOff + (k / orbs) * Math.PI * 2;
+                fireProjectile(false, sx + Math.cos(a) * 1.0, sz + Math.sin(a) * 1.0, Math.cos(a) * oSpd, Math.sin(a) * oSpd, Math.round(e.dmg * 0.78), 0.32, MAT.bossOrb);
+              }
+            }, 0, 1, 'volatile', e);
+          } else {
+            // Attack 5: Aimed Cinder Spread Barrage (3 rapid aimed fans while advancing)
+            e.state = 'barrage'; e.timer = 0.34;
+            e.burstCount = ph === 3 ? 4 : 3;
+            e.burstCd = 0;
+            e.mesh.userData.warnRing.visible = true;
           }
         }
       } else if (e.state === 'cast') {
@@ -5198,20 +5447,91 @@ function update(dt) {
         if (e.timer <= 0) {
           e.mesh.userData.warnRing.visible = false;
           if (e._pendingAction) { e._pendingAction(); e._pendingAction = null; }
-          e.state = 'chase'; e.cd = phase2 ? 1.25 : 1.75;
+          e.state = 'chase'; e.cd = cdBase;
         }
+      } else if (e.state === 'volley') {
+        e.timer -= dt;
+        if (e.timer <= 0) {
+          e.burstCd -= dt;
+          if (e.burstCd <= 0 && e.burstCount > 0) {
+            const count = (ph === 3 ? 14 : ph === 2 ? 12 : 10) + (e.bossArchetype >= 2 ? 2 : 0);
+            const spd = ph === 3 ? 11.2 : ph === 2 ? 10.0 : 8.9;
+            const off = e._volleyOff;
+            for (let i = 0; i < count; i++) {
+              const a = off + (i / count) * Math.PI * 2;
+              fireProjectile(false, e.x + Math.cos(a) * 1.15, e.z + Math.sin(a) * 1.15, Math.cos(a) * spd, Math.sin(a) * spd, Math.round(e.dmg * 0.82), 0.33, MAT.bossOrb);
+            }
+            e._volleyOff += Math.PI / count;
+            e.burstCount -= 1;
+            e.burstCd = ph === 3 ? 0.28 : 0.36;
+            sfx.slam(false);
+            addPunch({ trauma: 0.38, shakeAmt: 0.24, lightX: e.x, lightZ: e.z, lightColor: PALETTE.orange, lightIntensity: 3.4 });
+          }
+          if (e.burstCount <= 0) {
+            e.mesh.userData.warnRing.visible = false;
+            e.state = 'chase'; e.cd = cdBase;
+          }
+        }
+      } else if (e.state === 'barrage') {
+        e.x += nx * e.speed * 0.45 * slowMult * dt;
+        e.z += nz * e.speed * 0.45 * slowMult * dt;
+        e.timer -= dt;
+        if (e.timer <= 0) {
+          e.burstCd -= dt;
+          if (e.burstCd <= 0 && e.burstCount > 0) {
+            const baseAng = Math.atan2(dz, dx);
+            const fan = (ph === 3 || e.bossArchetype >= 2) ? 5 : 3;
+            const step = fan === 5 ? 0.19 : 0.24;
+            const half = (fan - 1) / 2;
+            const spd = ph === 3 ? 12.6 : ph === 2 ? 11.4 : 10.2;
+            for (let k = 0; k < fan; k++) {
+              const a = baseAng + (k - half) * step;
+              fireProjectile(false, e.x + Math.cos(a) * 1.1, e.z + Math.sin(a) * 1.1, Math.cos(a) * spd, Math.sin(a) * spd, Math.round(e.dmg * 0.82), 0.32, MAT.bossOrb);
+            }
+            e.burstCount -= 1;
+            e.burstCd = ph === 3 ? 0.24 : 0.30;
+            sfx.cultistFire();
+          }
+          if (e.burstCount <= 0) {
+            e.mesh.userData.warnRing.visible = false;
+            e.state = 'chase'; e.cd = cdBase;
+          }
+        }
+      } else if (e.state === 'bossSlam') {
+        e.timer -= dt;
+        e.x = THREE.MathUtils.damp(e.x, e.aimX, 6.2, dt);
+        e.z = THREE.MathUtils.damp(e.z, e.aimZ, 6.2, dt);
+        if (e.timer <= 0) { e.state = 'chase'; e.cd = cdBase; }
       } else if (e.state === 'dashWindup') {
         e.timer -= dt;
         if (e.timer <= 0) {
-          e.state = 'bossDash'; e.timer = 0.36;
-          e.vx = e.aimX * 22; e.vz = e.aimZ * 22;
+          e.state = 'bossDash'; e.timer = 0.34;
+          const dashSpd = ph === 3 ? 27 : 24.5;
+          e.vx = e.aimX * dashSpd; e.vz = e.aimZ * dashSpd;
           sfx.dash(true);
           addPunch({ trauma: 0.45, shakeAmt: 0.28, kickX: e.aimX * 0.28, kickZ: e.aimZ * 0.28 });
         }
       } else if (e.state === 'bossDash') {
         e.timer -= dt;
-        if (dist < e.radius + 0.65) damagePlayer(e.dmg + 4, e.x, e.z);
-        if (e.timer <= 0) { e.state = 'chase'; e.cd = phase2 ? 1.3 : 1.8; }
+        if (dist < e.radius + 0.70) damagePlayer(Math.round(e.dmg * 1.15), e.x, e.z);
+        if (e.timer <= 0) {
+          // End-of-dash cleave shockwave
+          emitBurst(e.x, 0.55, e.z, PALETTE.orange, 22, 7.6, 0.4);
+          spawnShockwave(e.x, 0.16, e.z, PALETTE.red, 0.45, 2.9, 0.24);
+          sfx.slam(false);
+          if (dist < 2.85) damagePlayer(Math.round(e.dmg * 0.95), e.x, e.z);
+          if (e.comboLeft > 0) {
+            e.comboLeft -= 1;
+            e.state = 'dashWindup'; e.timer = ph === 3 ? 0.38 : 0.45;
+            const leadX = (p.x + p.vx * 0.18) - e.x, leadZ = (p.z + p.vz * 0.18) - e.z;
+            const leadL = Math.hypot(leadX, leadZ) || 1;
+            e.aimX = leadX / leadL; e.aimZ = leadZ / leadL;
+            const ang = Math.atan2(e.aimX, e.aimZ);
+            addTelegraph('lane', e.x, e.z, 1.32, e.timer, null, ang, 10.2, 'default', e);
+          } else {
+            e.state = 'chase'; e.cd = cdBase;
+          }
+        }
       }
     }
 
@@ -5220,41 +5540,46 @@ function update(dt) {
       if (e.elite === 'swift') {
         e.trailCd -= dt;
         if (e.trailCd <= 0) {
-          e.trailCd = 0.22;
+          e.trailCd = 0.20;
           emitBurst(e.x, 0.45, e.z, PALETTE.cyan, 1, 1.5, 0.24);
         }
       } else if (e.elite === 'voltaic') {
         e.voltaicCharging = Math.max(0, e.voltaicCharging - dt);
         e.voltaicCd -= dt;
         if (e.voltaicCd <= 0) {
-          e.voltaicCd = 3.7 + random() * 0.7;
-          e.voltaicCharging = 0.82;
-          const vx = e.x, vz = e.z, vDmg = Math.round(e.dmg * 0.9);
+          e.voltaicCd = 2.85 + random() * 0.6;
+          e.voltaicCharging = 0.72;
+          const vx = e.x, vz = e.z, vDmg = Math.round(e.dmg * 0.95);
           sfx.voltaicCharge();
           emitBurst(vx, 0.85, vz, PALETTE.yellow, 10, 4.2, 0.35);
-          addTelegraph('circle', vx, vz, 3.0, 0.82, () => {
+          addTelegraph('circle', vx, vz, 3.35, 0.72, () => {
             if (e.hp <= 0) return;
             emitBurst(vx, 0.65, vz, PALETTE.yellow, 24, 8.2, 0.44);
             emitBurst(vx, 0.75, vz, PALETTE.cyan, 12, 7.0, 0.36);
-            spawnShockwave(vx, 0.18, vz, PALETTE.yellow, 0.4, 3.25, 0.24);
-            spawnShockwave(vx, 0.24, vz, PALETTE.cyan, 0.3, 2.4, 0.20);
+            spawnShockwave(vx, 0.18, vz, PALETTE.yellow, 0.4, 3.55, 0.24);
+            spawnShockwave(vx, 0.24, vz, PALETTE.cyan, 0.3, 2.6, 0.20);
             sfx.voltaicPulse();
             addPunch({ trauma: 0.38, shakeAmt: 0.24, lightX: vx, lightZ: vz, lightColor: PALETTE.yellow, lightIntensity: 3.6 });
-            if (Math.hypot(p.x - vx, p.z - vz) < 3.05) damagePlayer(vDmg, vx, vz);
+            const baseA = Math.atan2(p.z - vz, p.x - vx);
+            for (let k = 0; k < 4; k++) {
+              const a = baseA + (k / 4) * Math.PI * 2;
+              fireProjectile(false, vx + Math.cos(a) * 0.7, vz + Math.sin(a) * 0.7, Math.cos(a) * 9.5, Math.sin(a) * 9.5, Math.round(vDmg * 0.7), 0.26, MAT.enemyOrb);
+            }
+            if (Math.hypot(p.x - vx, p.z - vz) < 3.4) damagePlayer(vDmg, vx, vz);
           }, 0, 1, 'voltaic', e);
         }
       } else if (e.elite === 'regenerating') {
         e.sinceDamaged += dt;
         e.regenFxCd = Math.max(0, e.regenFxCd - dt);
-        if (e.sinceDamaged >= 2.5 && e.hp < e.maxHp) {
-          e.regenAcc += e.maxHp * 0.075 * dt;
+        if (e.sinceDamaged >= 1.8 && e.hp < e.maxHp) {
+          e.regenAcc += e.maxHp * 0.095 * dt;
           if (e.regenAcc >= 1) {
             const heal = Math.min(e.maxHp - e.hp, Math.floor(e.regenAcc));
             e.regenAcc -= heal;
             e.hp += heal;
             updateEnemyHpBar(e);
             if (e.regenFxCd <= 0) {
-              e.regenFxCd = 0.65;
+              e.regenFxCd = 0.60;
               emitBurst(e.x, 1.0, e.z, PALETTE.green, 5, 2.4, 0.42);
               spawnDamageNumber(e.x, (e.kind === 'brute' ? 2.65 : 2.35), e.z, `+${heal}`, 'heal');
             }
@@ -5264,8 +5589,8 @@ function update(dt) {
     }
 
     // Contact damage
-    if (e.state !== 'spawn' && dist < e.radius + 0.48) {
-      damagePlayer(Math.round(e.dmg * 0.75), e.x, e.z);
+    if (e.state !== 'spawn' && e.state !== 'phaseShift' && dist < e.radius + 0.50) {
+      damagePlayer(Math.round(e.dmg * 0.80), e.x, e.z);
     }
 
     // Separate overlapping enemies
@@ -5311,7 +5636,7 @@ function update(dt) {
             pr.hitIds.add(e);
             const l = Math.hypot(pr.vx, pr.vz) || 1;
             const isCrit = random() < st.critChance;
-            damageEnemy(e, pr.dmg * (isCrit ? 1.75 : 1), pr.vx / l, pr.vz / l, isCrit);
+            damageEnemy(e, pr.dmg * (isCrit ? 1.65 : 1), pr.vx / l, pr.vz / l, isCrit, false);
             if (!pr.pierce) { dead = true; break; }
           }
         }
@@ -5356,7 +5681,7 @@ function update(dt) {
           p.level += 1;
           p.xpNext = Math.round(p.xpNext * 1.45 + 15);
           const prevHp = p.hp;
-          p.hp = Math.min(p.maxHp, p.hp + 15);
+          p.hp = Math.min(p.maxHp, p.hp + 10);
           const healed = Math.round(p.hp - prevHp);
           if (healed > 0) spawnDamageNumber(p.x, 1.85, p.z, `+${healed} HP`, 'heal');
           sfx.levelUp();
@@ -5581,7 +5906,7 @@ function draw(dt) {
   const vw = innerWidth, vh = innerHeight;
   for (const e of enemies) {
     if (e.mesh.userData.halo) e.mesh.userData.halo.rotation.z += dt * 2.5;
-    if (e.mesh.userData.orbit) e.mesh.userData.orbit.rotation.y += dt * 2.2;
+    if (e.mesh.userData.orbit) e.mesh.userData.orbit.rotation.y += dt * (e.bossPhase === 3 ? 5.2 : e.bossPhase === 2 ? 3.5 : 2.2);
     if (e.mesh.userData.eliteInner) e.mesh.userData.eliteInner.rotation.z += dt * (e.elite === 'swift' ? 3.2 : 1.5);
     if (e.mesh.userData.eliteAura) {
       const chargeBoost = e.voltaicCharging > 0 ? 0.14 * Math.sin(_visTime * 28) : 0;
