@@ -549,7 +549,8 @@ const camera = new THREE.PerspectiveCamera(44, innerWidth / innerHeight, 0.1, 18
 
 // Lit this way, a MeshStandardMaterial shows close to its PALETTE colour in dark and light themes alike.
 const _light = PALETTE.mode === 'light';
-scene.add(new THREE.HemisphereLight('#ffffff', PALETTE.background, _light ? 0.8 : 0.95));
+const hemiLight = new THREE.HemisphereLight('#ffffff', PALETTE.background, _light ? 0.8 : 0.95);
+scene.add(hemiLight);
 const sun = new THREE.DirectionalLight('#ffffff', _light ? 1.25 : 1.5);
 sun.position.set(8, 18, 10);
 sun.castShadow = true;
@@ -1042,8 +1043,10 @@ const GEO = {};
 const MAT = {};
 let roomGroup, entityGroup, fxGroup;
 let playerGroup, bladePivot, slashArcMesh, playerRingMesh, playerFlashMeshes = [];
-let doorMeshes = {}, brazierFlames = [];
-let ambientPoints, ambientPos;
+let doorMeshes = {}, brazierFlames = [], brazierRings = [];
+let voidPlaneMat = null, runePlane = null, biomeLight = null;
+let ambientPoints, ambientPos, ambientSeed;
+let BIOMES = [], BIOME_ASSETS = {}, currentBiome = null, currentBiomeIdx = -1;
 const MAX_BURST = 240;
 let burstPoints, burstPos, burstCol, burstVel, burstLife, burstMaxLife, burstCursor = 0;
 let impactLight = null;
@@ -1054,7 +1057,7 @@ let dmgNums = [], dmgNumCursor = 0;
 const _dmgProj = new THREE.Vector3();
 
 // Dynamic room entities
-let pillars = [], traps = [], urns = [], pickups = [], enemies = [], projectiles = [], telegraphs = [];
+let pillars = [], traps = [], frostPatches = [], urns = [], pickups = [], enemies = [], projectiles = [], telegraphs = [];
 let chestObj = null, shrineObj = null, portalObj = null;
 
 // Game & Run State
@@ -1076,8 +1079,147 @@ let hasSavedRun = false;
 let runSeedCounter = 1;
 let roomTransitionCooldown = 0;
 
-// --- Procedural Canvas Textures ---
-function makeFloorTexture() {
+// --- Biome Definitions & Procedural Canvas Textures (strictly derived from PALETTE) ---
+function createBiomeConfigs() {
+  return [
+    {
+      id: 'crypt',
+      name: 'ASHEN CRYPT',
+      uiVar: 'var(--yellow)',
+      accentHex: PALETTE.orange,
+      secondaryHex: PALETTE.yellow,
+      fogColor: col(PALETTE.background),
+      fogNearOff: 16,
+      fogFarOff: 62,
+      sunColor: col('#ffffff'),
+      sunIntensity: _light ? 1.25 : 1.5,
+      hemiSky: col('#ffffff'),
+      hemiGround: col(PALETTE.background),
+      hemiIntensity: _light ? 0.8 : 0.95,
+      biomeLightColor: col(PALETTE.orange),
+      biomeLightIntensity: 0,
+      biomeLightPulse: 0,
+      flameOuter: col(PALETTE.orange),
+      flameCore: col(PALETTE.yellow),
+      brazierRing: mixCol(PALETTE.orange, PALETTE.muted, 0.45),
+      pillarColor: mixCol(PALETTE.muted, PALETTE.foreground, _light ? 0.12 : 0.22),
+      particleColor: _light ? mixCol(PALETTE.muted, PALETTE.foreground, 0.35) : mixCol(PALETTE.foreground, PALETTE.muted, 0.42),
+      particleSize: 0.17,
+      particleOpacity: _light ? 0.48 : 0.62,
+      particleMode: 'fall',
+      floorRoughness: 0.9,
+      floorMetalness: 0.06,
+      runeOpacity: _light ? 0.38 : 0.28,
+      runeSpin: 0,
+    },
+    {
+      id: 'foundry',
+      name: 'CINDER FOUNDRY',
+      uiVar: 'var(--orange)',
+      accentHex: PALETTE.orange,
+      secondaryHex: PALETTE.red,
+      fogColor: _light
+        ? mixCol(PALETTE.background, PALETTE.red, 0.05)
+        : mixCol(shade(PALETTE.background, '#000000', 0.15).getStyle(), PALETTE.red, 0.09),
+      fogNearOff: 13,
+      fogFarOff: 53,
+      sunColor: mixCol('#ffffff', PALETTE.orange, _light ? 0.12 : 0.24),
+      sunIntensity: _light ? 1.28 : 1.56,
+      hemiSky: mixCol('#ffffff', PALETTE.orange, _light ? 0.06 : 0.14),
+      hemiGround: mixCol(PALETTE.background, PALETTE.red, _light ? 0.10 : 0.28),
+      hemiIntensity: _light ? 0.82 : 1.0,
+      biomeLightColor: col(PALETTE.orange),
+      biomeLightIntensity: _light ? 0.22 : 0.65,
+      biomeLightPulse: 0.14,
+      flameOuter: col(PALETTE.red),
+      flameCore: col(PALETTE.orange),
+      brazierRing: col(PALETTE.orange),
+      pillarColor: mixCol(PALETTE.muted, PALETTE.red, _light ? 0.16 : 0.24),
+      particleColor: _light ? col(PALETTE.red) : col(PALETTE.orange),
+      particleSize: 0.20,
+      particleOpacity: _light ? 0.70 : 0.88,
+      particleMode: 'rise',
+      floorRoughness: 0.66,
+      floorMetalness: 0.26,
+      runeOpacity: _light ? 0.44 : 0.36,
+      runeSpin: 0,
+    },
+    {
+      id: 'sanctum',
+      name: 'FROSTBURN SANCTUM',
+      uiVar: 'var(--cyan)',
+      accentHex: PALETTE.cyan,
+      secondaryHex: PALETTE.blue,
+      fogColor: _light
+        ? mixCol(PALETTE.background, PALETTE.blue, 0.06)
+        : mixCol(shade(PALETTE.background, '#000000', 0.14).getStyle(), PALETTE.blue, 0.10),
+      fogNearOff: 14,
+      fogFarOff: 55,
+      sunColor: mixCol('#ffffff', PALETTE.cyan, _light ? 0.10 : 0.22),
+      sunIntensity: _light ? 1.26 : 1.52,
+      hemiSky: mixCol('#ffffff', PALETTE.cyan, _light ? 0.08 : 0.18),
+      hemiGround: mixCol(PALETTE.background, PALETTE.blue, _light ? 0.10 : 0.28),
+      hemiIntensity: _light ? 0.84 : 1.04,
+      biomeLightColor: col(PALETTE.cyan),
+      biomeLightIntensity: _light ? 0.20 : 0.58,
+      biomeLightPulse: 0.08,
+      flameOuter: col(PALETTE.blue),
+      flameCore: shade(PALETTE.cyan, '#ffffff', _light ? 0.25 : 0.45),
+      brazierRing: col(PALETTE.cyan),
+      pillarColor: mixCol(PALETTE.muted, PALETTE.blue, _light ? 0.18 : 0.26),
+      particleColor: _light ? col(PALETTE.blue) : col(PALETTE.cyan),
+      particleSize: 0.19,
+      particleOpacity: _light ? 0.58 : 0.80,
+      particleMode: 'frost',
+      floorRoughness: 0.50,
+      floorMetalness: 0.15,
+      runeOpacity: _light ? 0.44 : 0.36,
+      runeSpin: 0.07,
+    },
+    {
+      id: 'abyss',
+      name: 'ETERNAL ABYSS',
+      uiVar: 'var(--magenta)',
+      accentHex: PALETTE.magenta,
+      secondaryHex: PALETTE.red,
+      fogColor: _light
+        ? mixCol(PALETTE.background, PALETTE.magenta, 0.07)
+        : mixCol(shade(PALETTE.background, '#000000', 0.24).getStyle(), PALETTE.magenta, 0.11),
+      fogNearOff: 8,
+      fogFarOff: 42,
+      sunColor: mixCol('#ffffff', PALETTE.magenta, _light ? 0.12 : 0.26),
+      sunIntensity: _light ? 1.20 : 1.44,
+      hemiSky: mixCol('#ffffff', PALETTE.magenta, _light ? 0.08 : 0.18),
+      hemiGround: mixCol(PALETTE.background, PALETTE.red, _light ? 0.12 : 0.32),
+      hemiIntensity: _light ? 0.80 : 1.02,
+      biomeLightColor: mixCol(PALETTE.magenta, PALETTE.red, 0.25),
+      biomeLightIntensity: _light ? 0.28 : 0.88,
+      biomeLightPulse: 0.26,
+      flameOuter: col(PALETTE.magenta),
+      flameCore: col(PALETTE.red),
+      brazierRing: col(PALETTE.magenta),
+      pillarColor: mixCol(PALETTE.muted, PALETTE.magenta, _light ? 0.16 : 0.24),
+      particleColor: _light ? col(PALETTE.magenta) : mixCol(PALETTE.magenta, PALETTE.red, 0.3),
+      particleSize: 0.22,
+      particleOpacity: _light ? 0.65 : 0.90,
+      particleMode: 'vortex',
+      floorRoughness: 0.72,
+      floorMetalness: 0.20,
+      runeOpacity: _light ? 0.48 : 0.45,
+      runeSpin: -0.22,
+    },
+  ];
+}
+
+function biomeIndexForFloor(floorNum) {
+  return Math.max(0, Math.min(3, (floorNum || 1) - 1));
+}
+
+function getBiome(floorNum) {
+  return BIOMES[biomeIndexForFloor(floorNum)] || BIOMES[0];
+}
+
+function makeFloorTextureCrypt() {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
@@ -1098,7 +1240,6 @@ function makeFloorTexture() {
       ctx.fillStyle = '#' + tone.getHexString();
       ctx.fillRect(x + 3, y + 3, cw - 6, ch - 6);
       if (x + cw > 512) ctx.fillRect(x - 512 + 3, y + 3, cw - 6, ch - 6);
-      // subtle crack or ash speck
       if (rnd() > 0.55) {
         ctx.strokeStyle = '#' + mortar.getHexString();
         ctx.lineWidth = 1.5;
@@ -1117,13 +1258,235 @@ function makeFloorTexture() {
   return tex;
 }
 
-function makeWallTexture() {
+function makeFloorTextureFoundry() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  // Recessed forge glow underneath iron grates (kept restrained so red telegraphs stay super legible)
+  const pitDark = _light
+    ? mixCol(PALETTE.background, PALETTE.muted, 0.34)
+    : shade(PALETTE.background, '#000000', 0.45);
+  const pitGlow = _light
+    ? mixCol(PALETTE.background, PALETTE.orange, 0.26)
+    : mixCol(PALETTE.background, PALETTE.red, 0.34);
+  const pitHot = _light
+    ? mixCol(PALETTE.background, PALETTE.red, 0.22)
+    : mixCol(PALETTE.background, PALETTE.orange, 0.36);
+  const ironFrame = _light
+    ? mixCol(PALETTE.background, PALETTE.muted, 0.24)
+    : mixCol(PALETTE.background, PALETTE.muted, 0.38);
+  const ironBar = _light
+    ? mixCol(PALETTE.muted, PALETTE.foreground, 0.12)
+    : mixCol(PALETTE.muted, PALETTE.background, 0.25);
+  const ironHi = _light
+    ? mixCol(PALETTE.background, PALETTE.orange, 0.14)
+    : mixCol(PALETTE.muted, PALETTE.orange, 0.26);
+  const seam = shade(PALETTE.background, _light ? PALETTE.muted : '#000000', _light ? 0.52 : 0.65);
+
+  ctx.fillStyle = '#' + seam.getHexString();
+  ctx.fillRect(0, 0, 512, 512);
+
+  const cells = 4, sz = 512 / cells;
+  for (let r = 0; r < cells; r++) {
+    for (let k = 0; k < cells; k++) {
+      const x = k * sz, y = r * sz;
+      // Outer steel plate
+      ctx.fillStyle = '#' + ironFrame.getHexString();
+      ctx.fillRect(x + 2, y + 2, sz - 4, sz - 4);
+      // Inner recessed ember pit
+      const grad = ctx.createRadialGradient(x + sz * 0.5, y + sz * 0.5, 6, x + sz * 0.5, y + sz * 0.5, sz * 0.46);
+      grad.addColorStop(0, '#' + pitHot.getHexString());
+      grad.addColorStop(0.55, '#' + pitGlow.getHexString());
+      grad.addColorStop(1, '#' + pitDark.getHexString());
+      ctx.fillStyle = grad;
+      ctx.fillRect(x + 14, y + 14, sz - 28, sz - 28);
+
+      // Forged grate crossbars
+      ctx.fillStyle = '#' + ironBar.getHexString();
+      for (let i = 1; i <= 4; i++) {
+        const off = 14 + ((sz - 28) / 5) * i;
+        ctx.fillRect(x + 14, y + off - 4, sz - 28, 8);
+        ctx.fillRect(x + off - 4, y + 14, 8, sz - 28);
+      }
+      // Subtle warm highlight bevel on bars
+      ctx.fillStyle = '#' + ironHi.getHexString();
+      for (let i = 1; i <= 4; i++) {
+        const off = 14 + ((sz - 28) / 5) * i;
+        ctx.fillRect(x + 14, y + off - 4, sz - 28, 2);
+        ctx.fillRect(x + off - 4, y + 14, 2, sz - 28);
+      }
+
+      // Corner rivets on frame
+      ctx.fillStyle = '#' + ironHi.getHexString();
+      for (const [rx, ry] of [[8, 8], [sz - 8, 8], [8, sz - 8], [sz - 8, sz - 8]]) {
+        ctx.beginPath();
+        ctx.arc(x + rx, y + ry, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3.5, 2.2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeFloorTextureSanctum() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  const base = _light
+    ? mixCol(PALETTE.background, PALETTE.cyan, 0.11)
+    : mixCol(PALETTE.background, PALETTE.blue, 0.20);
+  const hi = _light
+    ? mixCol(PALETTE.background, PALETTE.blue, 0.19)
+    : mixCol(PALETTE.background, PALETTE.cyan, 0.24);
+  const mortar = _light
+    ? mixCol(PALETTE.background, PALETTE.blue, 0.34)
+    : shade(PALETTE.background, '#000000', 0.45);
+  const frostVein = _light
+    ? mixCol(PALETTE.blue, PALETTE.cyan, 0.45)
+    : mixCol(PALETTE.cyan, PALETTE.foreground, 0.25);
+
+  ctx.fillStyle = '#' + mortar.getHexString();
+  ctx.fillRect(0, 0, 512, 512);
+
+  const cols = 6, rows = 6, cw = 512 / cols, ch = 512 / rows;
+  let s = 4242;
+  const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  for (let r = 0; r < rows; r++) {
+    for (let k = 0; k < cols; k++) {
+      const x = k * cw, y = r * ch;
+      const tone = base.clone().lerp(hi, rnd() * 0.48);
+      ctx.fillStyle = '#' + tone.getHexString();
+      ctx.fillRect(x + 3, y + 3, cw - 6, ch - 6);
+      // Frosted top-left bevel
+      ctx.strokeStyle = '#' + mixCol(PALETTE.cyan, PALETTE.background, _light ? 0.55 : 0.62).getHexString();
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 5, y + 5, cw - 10, ch - 10);
+      // Crystalline ice fracture vein
+      if (rnd() > 0.38) {
+        ctx.strokeStyle = '#' + mixCol(PALETTE.background, PALETTE.cyan, _light ? 0.36 : 0.32).getHexString();
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        const fx = x + 12 + rnd() * (cw - 24), fy = y + 12 + rnd() * (ch - 24);
+        ctx.moveTo(fx, fy);
+        const mx = fx + (rnd() - 0.5) * 28, my = fy + (rnd() - 0.5) * 28;
+        ctx.lineTo(mx, my);
+        ctx.lineTo(mx + (rnd() - 0.5) * 18, my + (rnd() - 0.5) * 18);
+        ctx.stroke();
+      }
+      // Corner frost diamond at intersections
+      ctx.fillStyle = '#' + mixCol(PALETTE.background, PALETTE.blue, _light ? 0.32 : 0.42).getHexString();
+      ctx.beginPath();
+      ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  // Subtle frost shimmer dots
+  ctx.fillStyle = '#' + frostVein.getHexString();
+  ctx.globalAlpha = _light ? 0.22 : 0.25;
+  for (let i = 0; i < 42; i++) {
+    ctx.fillRect(rnd() * 512, rnd() * 512, 3, 3);
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3.5, 2.2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeFloorTextureAbyss() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  const base = _light
+    ? mixCol(PALETTE.background, PALETTE.magenta, 0.08)
+    : mixCol(PALETTE.background, PALETTE.magenta, 0.12);
+  const alt = _light
+    ? mixCol(PALETTE.background, PALETTE.muted, 0.19)
+    : mixCol(PALETTE.background, PALETTE.red, 0.09);
+  const mortar = _light
+    ? mixCol(PALETTE.background, PALETTE.magenta, 0.36)
+    : mixCol(PALETTE.background, PALETTE.magenta, 0.42);
+  const runeStroke = _light
+    ? mixCol(PALETTE.magenta, PALETTE.red, 0.35)
+    : mixCol(PALETTE.magenta, PALETTE.red, 0.28);
+
+  ctx.fillStyle = '#' + mortar.getHexString();
+  ctx.fillRect(0, 0, 512, 512);
+
+  const cells = 4, sz = 512 / cells;
+  for (let r = 0; r < cells; r++) {
+    for (let k = 0; k < cells; k++) {
+      const x = k * sz, y = r * sz;
+      const cx = x + sz / 2, cy = y + sz / 2;
+      ctx.fillStyle = '#' + ((r + k) % 2 === 0 ? base : alt).getHexString();
+      ctx.fillRect(x + 3, y + 3, sz - 6, sz - 6);
+
+      // Subtle inner arcane border
+      ctx.strokeStyle = '#' + mixCol(PALETTE.background, PALETTE.magenta, _light ? 0.25 : 0.30).getHexString();
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 11, y + 11, sz - 22, sz - 22);
+
+      // Engraved geometric rune glyphs on alternating monolith slabs
+      ctx.save();
+      ctx.strokeStyle = '#' + runeStroke.getHexString();
+      ctx.globalAlpha = _light ? 0.38 : 0.44;
+      ctx.lineWidth = 2.4;
+      if ((r + k) % 2 === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 34); ctx.lineTo(cx + 34, cy);
+        ctx.lineTo(cx, cy + 34); ctx.lineTo(cx - 34, cy);
+        ctx.closePath();
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(cx - 24, cy - 20); ctx.lineTo(cx, cy - 34); ctx.lineTo(cx + 24, cy - 20);
+        ctx.moveTo(cx - 24, cy + 20); ctx.lineTo(cx, cy + 34); ctx.lineTo(cx + 24, cy + 20);
+        ctx.moveTo(cx, cy - 26); ctx.lineTo(cx, cy + 26);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3.5, 2.2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeWallTextureBiome(id) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 128;
   const ctx = c.getContext('2d');
-  const base = mixCol(PALETTE.muted, PALETTE.background, _light ? 0.35 : 0.45);
-  const line = shade(PALETTE.background, '#000000', _light ? 0.25 : 0.65);
-  const edge = mixCol(PALETTE.muted, PALETTE.foreground, 0.28);
+  const tintMap = {
+    crypt: PALETTE.muted,
+    foundry: mixCol(PALETTE.muted, PALETTE.red, 0.32),
+    sanctum: mixCol(PALETTE.muted, PALETTE.blue, 0.34),
+    abyss: mixCol(PALETTE.muted, PALETTE.magenta, 0.34),
+  };
+  const accentMap = {
+    crypt: PALETTE.foreground,
+    foundry: PALETTE.orange,
+    sanctum: PALETTE.cyan,
+    abyss: PALETTE.magenta,
+  };
+  const tintHex = '#' + col(tintMap[id]).getHexString();
+  const base = mixCol(tintHex, PALETTE.background, _light ? 0.32 : 0.44);
+  const line = id === 'abyss'
+    ? mixCol(PALETTE.background, PALETTE.magenta, _light ? 0.35 : 0.42)
+    : id === 'foundry'
+      ? mixCol(PALETTE.background, PALETTE.red, _light ? 0.25 : 0.38)
+      : shade(PALETTE.background, '#000000', _light ? 0.25 : 0.65);
+  const edge = mixCol(tintHex, accentMap[id], id === 'crypt' ? 0.28 : 0.42);
   ctx.fillStyle = '#' + line.getHexString();
   ctx.fillRect(0, 0, 256, 128);
   const shades = [0, 0.14, 0.28, 0.14];
@@ -1135,7 +1498,17 @@ function makeWallTexture() {
       ctx.fillRect(bx + 2, by + 2, 60, 28);
       ctx.fillStyle = '#' + edge.getHexString();
       ctx.fillRect(bx + 2, by + 2, 60, 3);
+      if (id === 'foundry') {
+        ctx.fillStyle = '#' + mixCol(PALETTE.orange, PALETTE.muted, 0.35).getHexString();
+        ctx.fillRect(bx + 6, by + 13, 4, 4);
+        ctx.fillRect(bx + 54, by + 13, 4, 4);
+      }
     }
+  }
+  // Biome accent trim band across mid-wall
+  if (id !== 'crypt') {
+    ctx.fillStyle = '#' + mixCol(accentMap[id], PALETTE.background, _light ? 0.35 : 0.45).getHexString();
+    ctx.fillRect(0, 62, 256, 4);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -1166,42 +1539,292 @@ function makeGrateTexture() {
   return tex;
 }
 
-function makeRuneFloorTexture() {
+function makeRuneFloorTextureBiome(id) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 256, 256);
-  const stroke = '#' + mixCol(PALETTE.accent, PALETTE.orange, 0.5).getHexString();
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.arc(128, 128, 108, 0, Math.PI * 2); ctx.stroke();
-  ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(128, 128, 82, 0, Math.PI * 2); ctx.stroke();
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
+  const strokeHex = id === 'foundry'
+    ? '#' + mixCol(PALETTE.orange, PALETTE.red, 0.45).getHexString()
+    : id === 'sanctum'
+      ? '#' + mixCol(PALETTE.cyan, PALETTE.blue, 0.42).getHexString()
+      : id === 'abyss'
+        ? '#' + mixCol(PALETTE.magenta, PALETTE.red, 0.35).getHexString()
+        : '#' + mixCol(PALETTE.accent, PALETTE.orange, 0.5).getHexString();
+  ctx.strokeStyle = strokeHex;
+  ctx.fillStyle = strokeHex;
+
+  if (id === 'foundry') {
+    // Forged cogwheel emblem
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(128, 128, 96, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(128, 128, 62, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.save();
+      ctx.translate(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108);
+      ctx.rotate(a);
+      ctx.fillRect(-7, -7, 14, 14);
+      ctx.restore();
+    }
+  } else if (id === 'sanctum') {
+    // 6-pointed crystalline snowflake seal
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(128, 128, 108, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(128, 128);
+      ctx.lineTo(128 + Math.cos(a) * 102, 128 + Math.sin(a) * 102);
+      ctx.stroke();
+      const bx = 128 + Math.cos(a) * 68, by = 128 + Math.sin(a) * 68;
+      for (const s of [-0.55, 0.55]) {
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + Math.cos(a + s) * 24, by + Math.sin(a + s) * 24);
+        ctx.stroke();
+      }
+    }
+  } else if (id === 'abyss') {
+    // 8-pointed abyssal arcane circle
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(128, 128, 110, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(128, 128, 86, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(128 + Math.cos(a) * 82, 128 + Math.sin(a) * 82);
-    ctx.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108);
+    for (let i = 0; i <= 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const r = i % 2 === 0 ? 106 : 56;
+      const px = 128 + Math.cos(a) * r, py = 128 + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
     ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(128 + Math.cos(a) * 98, 128 + Math.sin(a) * 98, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // Crypt classic double rune circle
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(128, 128, 108, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(128, 128, 82, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(128 + Math.cos(a) * 82, 128 + Math.sin(a) * 82);
+      ctx.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108);
+      ctx.stroke();
+    }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
+function makeFrostPatchTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  const iceCore = _light
+    ? mixCol(PALETTE.cyan, PALETTE.background, 0.25)
+    : mixCol(PALETTE.cyan, PALETTE.blue, 0.35);
+  const iceEdge = _light
+    ? col(PALETTE.blue)
+    : shade(PALETTE.cyan, '#ffffff', 0.42);
+  const iceCrack = _light
+    ? shade(PALETTE.blue, '#000000', 0.15)
+    : shade(PALETTE.cyan, '#ffffff', 0.65);
+
+  // Jagged crystalline polygon outline
+  const pts = [];
+  const count = 14;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    const r = 98 + ((i * 37) % 19) - 9;
+    pts.push([128 + Math.cos(a) * r, 128 + Math.sin(a) * r]);
+  }
+  const tracePoly = () => {
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => { if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+    ctx.closePath();
+  };
+
+  // Translucent glazed fill
+  const grad = ctx.createRadialGradient(128, 128, 14, 128, 128, 114);
+  grad.addColorStop(0, '#' + iceCore.getHexString());
+  grad.addColorStop(0.75, '#' + mixCol(PALETTE.blue, PALETTE.cyan, 0.5).getHexString());
+  grad.addColorStop(1, '#' + iceEdge.getHexString());
+  ctx.save();
+  tracePoly();
+  ctx.globalAlpha = _light ? 0.40 : 0.38;
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp crystalline rim so the slippery boundary is immediately readable
+  ctx.save();
+  tracePoly();
+  ctx.strokeStyle = '#' + iceEdge.getHexString();
+  ctx.lineWidth = 4;
+  ctx.globalAlpha = _light ? 0.78 : 0.85;
+  ctx.stroke();
+  ctx.restore();
+
+  // Diagonal specular ice sheen bands
+  ctx.save();
+  tracePoly();
+  ctx.clip();
+  ctx.fillStyle = '#' + iceCrack.getHexString();
+  ctx.globalAlpha = _light ? 0.18 : 0.14;
+  ctx.beginPath();
+  ctx.moveTo(35, 195); ctx.lineTo(175, 25); ctx.lineTo(205, 45); ctx.lineTo(65, 215);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(95, 225); ctx.lineTo(215, 85); ctx.lineTo(228, 98); ctx.lineTo(108, 238);
+  ctx.closePath(); ctx.fill();
+
+  // Organic branching crystalline fractures (non-radial)
+  ctx.strokeStyle = '#' + iceCrack.getHexString();
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = _light ? 0.52 : 0.58;
+  const cracks = [
+    [[54, 92], [96, 114], [126, 102], [168, 128]],
+    [[96, 114], [108, 152], [142, 184]],
+    [[146, 56], [134, 94], [174, 88], [198, 106]],
+    [[74, 174], [108, 152], [86, 196]],
+  ];
+  for (const line of cracks) {
+    ctx.beginPath();
+    line.forEach(([px, py], i) => { if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function updateFogDistances() {
+  const camDist = camera.position.distanceTo(camBaseTarget);
+  const b = currentBiome || BIOMES[0];
+  const nearOff = b ? b.fogNearOff : 16;
+  const farOff = b ? b.fogFarOff : 62;
+  scene.fog.near = Math.max(24, camDist + nearOff);
+  scene.fog.far = Math.max(58, camDist + farOff);
+}
+
+function applyBiome(floorNum) {
+  const idx = biomeIndexForFloor(floorNum);
+  const b = BIOMES[idx];
+  if (!b) return;
+  currentBiomeIdx = idx;
+  currentBiome = b;
+  const assets = BIOME_ASSETS[b.id];
+
+  // Floor, wall, and center rune textures
+  if (MAT.floor && assets) {
+    MAT.floor.map = assets.floorTex;
+    MAT.floor.roughness = b.floorRoughness;
+    MAT.floor.metalness = b.floorMetalness;
+    MAT.floor.needsUpdate = true;
+  }
+  if (MAT.wall && assets) {
+    MAT.wall.map = assets.wallTex;
+    MAT.wall.needsUpdate = true;
+  }
+  if (MAT.runeFloor && assets) {
+    MAT.runeFloor.map = assets.runeTex;
+    MAT.runeFloor.opacity = b.runeOpacity;
+    MAT.runeFloor.needsUpdate = true;
+  }
+  if (MAT.pillar) {
+    MAT.pillar.color.copy(b.pillarColor);
+  }
+  if (MAT.flame) MAT.flame.color.copy(b.flameOuter);
+  if (MAT.flameCore) MAT.flameCore.color.copy(b.flameCore);
+  if (MAT.brazierRing) {
+    MAT.brazierRing.color.copy(b.brazierRing);
+    MAT.brazierRing.emissive.copy(b.flameOuter);
+    MAT.brazierRing.emissiveIntensity = _light ? 0.15 : 0.75;
+  }
+
+  // Lighting & fog adaptation
+  scene.background.copy(b.fogColor);
+  scene.fog.color.copy(b.fogColor);
+  if (voidPlaneMat) voidPlaneMat.color.copy(b.fogColor);
+  sun.color.copy(b.sunColor);
+  sun.intensity = b.sunIntensity;
+  hemiLight.color.copy(b.hemiSky);
+  hemiLight.groundColor.copy(b.hemiGround);
+  hemiLight.intensity = b.hemiIntensity;
+  if (biomeLight) {
+    biomeLight.color.copy(b.biomeLightColor);
+    biomeLight.intensity = b.biomeLightIntensity;
+  }
+  updateFogDistances();
+
+  // Ambient particle appearance
+  if (ambientPoints) {
+    ambientPoints.material.color.copy(b.particleColor);
+    ambientPoints.material.size = b.particleSize;
+    ambientPoints.material.opacity = b.particleOpacity;
+    ambientPoints.material.needsUpdate = true;
+  }
+}
+
 // --- Build Once ---
 function build() {
   initBloom();
 
-  // Floor texture & backdrop
-  const floorTex = makeFloorTexture();
-  const wallTex = makeWallTexture();
+  // Pre-build all biome configs & procedural textures once
+  BIOMES = createBiomeConfigs();
+  BIOME_ASSETS = {
+    crypt: {
+      floorTex: makeFloorTextureCrypt(),
+      wallTex: makeWallTextureBiome('crypt'),
+      runeTex: makeRuneFloorTextureBiome('crypt'),
+    },
+    foundry: {
+      floorTex: makeFloorTextureFoundry(),
+      wallTex: makeWallTextureBiome('foundry'),
+      runeTex: makeRuneFloorTextureBiome('foundry'),
+    },
+    sanctum: {
+      floorTex: makeFloorTextureSanctum(),
+      wallTex: makeWallTextureBiome('sanctum'),
+      runeTex: makeRuneFloorTextureBiome('sanctum'),
+    },
+    abyss: {
+      floorTex: makeFloorTextureAbyss(),
+      wallTex: makeWallTextureBiome('abyss'),
+      runeTex: makeRuneFloorTextureBiome('abyss'),
+    },
+  };
+  const floorTex = BIOME_ASSETS.crypt.floorTex;
+  const wallTex = BIOME_ASSETS.crypt.wallTex;
   const grateTex = makeGrateTexture();
-  const runeTex = makeRuneFloorTexture();
+  const runeTex = BIOME_ASSETS.crypt.runeTex;
+  const frostPatchTex = makeFrostPatchTexture();
 
   // Shared Geometries
   GEO.pillar = new THREE.CylinderGeometry(0.75, 0.88, 2.3, 8);
   GEO.pillarCap = new THREE.BoxGeometry(1.75, 0.28, 1.75);
+  GEO.pillarBand = new THREE.TorusGeometry(0.84, 0.075, 6, 8);
+  GEO.crystalBase = new THREE.CylinderGeometry(0.82, 0.94, 0.42, 6);
+  GEO.crystalMain = new THREE.CylinderGeometry(0.46, 0.72, 1.95, 6);
+  GEO.crystalTip = new THREE.ConeGeometry(0.46, 0.72, 6);
+  GEO.crystalShard = new THREE.ConeGeometry(0.24, 1.15, 5);
+  GEO.obeliskShaft = new THREE.CylinderGeometry(0.48, 0.86, 2.15, 4);
+  GEO.obeliskTip = new THREE.ConeGeometry(0.54, 0.68, 4);
+  GEO.brazierRing = new THREE.TorusGeometry(0.46, 0.055, 6, 12);
+  GEO.frostPatch = new THREE.PlaneGeometry(1, 1);
   GEO.urn = new THREE.LatheGeometry([
     new THREE.Vector2(0.01, 0), new THREE.Vector2(0.32, 0.04), new THREE.Vector2(0.45, 0.36),
     new THREE.Vector2(0.38, 0.72), new THREE.Vector2(0.24, 0.88), new THREE.Vector2(0.30, 0.98),
@@ -1241,6 +1864,22 @@ function build() {
   MAT.floor = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9, metalness: 0.06 });
   MAT.wall = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85, metalness: 0.08 });
   MAT.pillar = new THREE.MeshStandardMaterial({ color: mixCol(PALETTE.muted, PALETTE.foreground, _light ? 0.12 : 0.22), roughness: 0.78 });
+  MAT.pillarFoundry = new THREE.MeshStandardMaterial({ color: mixCol(PALETTE.muted, PALETTE.background, _light ? 0.18 : 0.28), roughness: 0.55, metalness: 0.48 });
+  MAT.pillarFoundryGlow = new THREE.MeshStandardMaterial({ color: PALETTE.orange, emissive: PALETTE.red, emissiveIntensity: _light ? 0.25 : 1.15, roughness: 0.35 });
+  MAT.pillarCrystal = new THREE.MeshStandardMaterial({
+    color: _light ? mixCol(PALETTE.cyan, PALETTE.blue, 0.42) : mixCol(PALETTE.cyan, PALETTE.blue, 0.25),
+    emissive: PALETTE.blue, emissiveIntensity: _light ? 0.12 : 0.68,
+    roughness: 0.20, metalness: 0.18,
+  });
+  MAT.pillarCrystalShard = new THREE.MeshStandardMaterial({
+    color: _light ? PALETTE.blue : PALETTE.cyan,
+    emissive: PALETTE.cyan, emissiveIntensity: _light ? 0.14 : 0.92,
+    roughness: 0.16, metalness: 0.22,
+  });
+  MAT.pillarAbyss = new THREE.MeshStandardMaterial({ color: mixCol(PALETTE.background, PALETTE.magenta, _light ? 0.28 : 0.22), roughness: 0.58, metalness: 0.32 });
+  MAT.pillarAbyssGlow = new THREE.MeshStandardMaterial({ color: PALETTE.magenta, emissive: PALETTE.red, emissiveIntensity: _light ? 0.28 : 1.25, roughness: 0.25 });
+  MAT.brazierRing = new THREE.MeshStandardMaterial({ color: PALETTE.orange, emissive: PALETTE.orange, emissiveIntensity: _light ? 0.15 : 0.75, roughness: 0.4 });
+  MAT.frostPatch = new THREE.MeshBasicMaterial({ map: frostPatchTex, transparent: true, opacity: _light ? 0.92 : 0.88, depthWrite: false });
   MAT.urn = new THREE.MeshStandardMaterial({ color: mixCol(PALETTE.orange, PALETTE.muted, 0.55), roughness: 0.72 });
   MAT.urnBand = new THREE.MeshStandardMaterial({ color: PALETTE.yellow, emissive: PALETTE.orange, emissiveIntensity: _light ? 0.15 : 0.45 });
   MAT.trapIdle = new THREE.MeshStandardMaterial({ map: grateTex, roughness: 0.8 });
@@ -1292,7 +1931,8 @@ function build() {
   MAT.hpFg = new THREE.MeshBasicMaterial({ color: PALETTE.red, side: THREE.DoubleSide });
 
   // Outer void background plane
-  const voidPlane = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshBasicMaterial({ color: PALETTE.background }));
+  voidPlaneMat = new THREE.MeshBasicMaterial({ color: PALETTE.background });
+  const voidPlane = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), voidPlaneMat);
   voidPlane.rotation.x = -Math.PI / 2;
   voidPlane.position.y = -0.15;
   scene.add(voidPlane);
@@ -1306,7 +1946,7 @@ function build() {
   floorMesh.receiveShadow = true;
   chamber.add(floorMesh);
 
-  const runePlane = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 6.8), MAT.runeFloor);
+  runePlane = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 6.8), MAT.runeFloor);
   runePlane.rotation.x = -Math.PI / 2;
   runePlane.position.y = 0.015;
   chamber.add(runePlane);
@@ -1360,11 +2000,17 @@ function build() {
 
   // Corner Braziers
   brazierFlames = [];
+  brazierRings = [];
   for (const [bx, bz] of [[-HALF_W + 0.9, -HALF_D + 0.9], [HALF_W - 0.9, -HALF_D + 0.9], [-HALF_W + 0.9, HALF_D - 0.9], [HALF_W - 0.9, HALF_D - 0.9]]) {
     const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.32, 0.85, 6), MAT.pillar);
     stand.position.set(bx, 0.42, bz);
     stand.castShadow = true;
     chamber.add(stand);
+    const ring = new THREE.Mesh(GEO.brazierRing, MAT.brazierRing);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(bx, 0.82, bz);
+    chamber.add(ring);
+    brazierRings.push(ring);
     const flame = new THREE.Mesh(GEO.flame, MAT.flame);
     flame.position.set(bx, 1.12, bz);
     chamber.add(flame);
@@ -1506,6 +2152,11 @@ function build() {
   impactLight.position.set(0, 1.8, 0);
   scene.add(impactLight);
 
+  // Subtle biome atmospheric fill light (decay: 0)
+  biomeLight = new THREE.PointLight(PALETTE.orange, 0, 32, 0);
+  biomeLight.position.set(0, 6.2, 0);
+  scene.add(biomeLight);
+
   // Pooled 3D impact shockwave rings (materials created once)
   shockwaves = [];
   for (let i = 0; i < MAX_SHOCKWAVES; i++) {
@@ -1532,21 +2183,25 @@ function build() {
     });
   }
 
-  // Ambient Drifting Ash Particles
-  const ambCount = 110;
+  // Ambient Biome Particles (falling ash / rising sparks / frost crystals / abyssal vortex)
+  const ambCount = 130;
   ambientPos = new Float32Array(ambCount * 3);
+  ambientSeed = new Float32Array(ambCount);
   for (let i = 0; i < ambCount; i++) {
     ambientPos[i * 3] = (Math.random() * 2 - 1) * (HALF_W + 1);
-    ambientPos[i * 3 + 1] = Math.random() * 4.5;
+    ambientPos[i * 3 + 1] = Math.random() * 4.8;
     ambientPos[i * 3 + 2] = (Math.random() * 2 - 1) * (HALF_D + 1);
+    ambientSeed[i] = Math.random();
   }
   const ambGeo = new THREE.BufferGeometry();
   ambGeo.setAttribute('position', new THREE.BufferAttribute(ambientPos, 3));
   ambientPoints = new THREE.Points(ambGeo, new THREE.PointsMaterial({
     color: _light ? PALETTE.muted : PALETTE.orange,
-    size: 0.16, transparent: true, opacity: _light ? 0.35 : 0.65,
+    size: 0.17, transparent: true, opacity: _light ? 0.45 : 0.65,
   }));
   scene.add(ambientPoints);
+
+  applyBiome(1);
 
   // Pooled Combat Burst Particles
   burstPos = new Float32Array(MAX_BURST * 3);
@@ -1833,8 +2488,7 @@ function resized() {
   camBasePos.copy(camera.position);
   camBaseTarget.set(0, 0, 0.2);
   const camDist = camera.position.distanceTo(camBaseTarget);
-  scene.fog.near = Math.max(38, camDist + 16);
-  scene.fog.far = Math.max(85, camDist + 62);
+  updateFogDistances();
   camera.far = Math.max(180, camDist + 120);
   camera.updateProjectionMatrix();
   if (composer) composer.setSize(innerWidth, innerHeight);
@@ -2210,14 +2864,65 @@ function spawnEnemy(kind, x, z, hpScale = 1) {
 
 function addPillar(x, z) {
   const g = new THREE.Group();
-  const colMesh = new THREE.Mesh(GEO.pillar, MAT.pillar);
-  colMesh.position.y = 1.15; colMesh.castShadow = true; colMesh.receiveShadow = true;
-  const cap = new THREE.Mesh(GEO.pillarCap, MAT.pillar);
-  cap.position.y = 2.35; cap.castShadow = true;
-  g.add(colMesh, cap);
+  const bid = currentBiome ? currentBiome.id : 'crypt';
+  if (bid === 'sanctum') {
+    // Sculpted crystalline column with flanking shards
+    const base = new THREE.Mesh(GEO.crystalBase, MAT.pillar);
+    base.position.y = 0.21; base.castShadow = true; base.receiveShadow = true;
+    const main = new THREE.Mesh(GEO.crystalMain, MAT.pillarCrystal);
+    main.position.y = 1.32; main.castShadow = true; main.receiveShadow = true;
+    const tip = new THREE.Mesh(GEO.crystalTip, MAT.pillarCrystalShard);
+    tip.position.y = 2.64; tip.castShadow = true;
+    g.add(base, main, tip);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + (x * 0.4 + z * 0.3);
+      const shard = new THREE.Mesh(GEO.crystalShard, MAT.pillarCrystalShard);
+      shard.position.set(Math.cos(a) * 0.56, 0.68, Math.sin(a) * 0.56);
+      shard.rotation.z = -Math.cos(a) * 0.34;
+      shard.rotation.x = Math.sin(a) * 0.34;
+      shard.castShadow = true;
+      g.add(shard);
+    }
+  } else if (bid === 'foundry') {
+    // Forged iron smelter column with glowing ember collars
+    const colMesh = new THREE.Mesh(GEO.pillar, MAT.pillarFoundry);
+    colMesh.position.y = 1.15; colMesh.castShadow = true; colMesh.receiveShadow = true;
+    const cap = new THREE.Mesh(GEO.pillarCap, MAT.pillarFoundry);
+    cap.position.y = 2.35; cap.castShadow = true;
+    const b1 = new THREE.Mesh(GEO.pillarBand, MAT.pillarFoundryGlow);
+    b1.rotation.x = Math.PI / 2; b1.position.y = 0.72;
+    const b2 = new THREE.Mesh(GEO.pillarBand, MAT.pillarFoundryGlow);
+    b2.rotation.x = Math.PI / 2; b2.position.y = 1.65;
+    g.add(colMesh, cap, b1, b2);
+  } else if (bid === 'abyss') {
+    // Runic obsidian obelisk with glowing arcane collar
+    const shaft = new THREE.Mesh(GEO.obeliskShaft, MAT.pillarAbyss);
+    shaft.position.y = 1.08; shaft.rotation.y = Math.PI / 4; shaft.castShadow = true; shaft.receiveShadow = true;
+    const tip = new THREE.Mesh(GEO.obeliskTip, MAT.pillarAbyssGlow);
+    tip.position.y = 2.49; tip.rotation.y = Math.PI / 4; tip.castShadow = true;
+    const band = new THREE.Mesh(GEO.pillarBand, MAT.pillarAbyssGlow);
+    band.rotation.x = Math.PI / 2; band.position.y = 1.45; band.scale.setScalar(0.86);
+    g.add(shaft, tip, band);
+  } else {
+    const colMesh = new THREE.Mesh(GEO.pillar, MAT.pillar);
+    colMesh.position.y = 1.15; colMesh.castShadow = true; colMesh.receiveShadow = true;
+    const cap = new THREE.Mesh(GEO.pillarCap, MAT.pillar);
+    cap.position.y = 2.35; cap.castShadow = true;
+    g.add(colMesh, cap);
+  }
   g.position.set(x, 0, z);
   roomGroup.add(g);
   pillars.push({ x, z, r: 0.96, mesh: g });
+}
+
+function addFrostPatch(x, z, r = 2.15) {
+  const m = new THREE.Mesh(GEO.frostPatch, MAT.frostPatch);
+  m.rotation.x = -Math.PI / 2;
+  m.rotation.z = ((x * 1.73 + z * 2.41) % (Math.PI * 2));
+  m.position.set(x, 0.022, z);
+  m.scale.setScalar(r * 2);
+  roomGroup.add(m);
+  frostPatches.push({ x, z, r, mesh: m });
 }
 
 function addTrap(x, z, phaseOffset) {
@@ -2366,13 +3071,16 @@ function enterRoom(key, entryDir = null) {
     if (nb) nb.seen = true;
   }
 
+  // Ensure biome visuals match current floor before building room props
+  applyBiome(run.floor);
+
   // Clear previous room dynamic objects
   clearGroup(roomGroup);
   clearGroup(entityGroup);
   for (const e of enemies) if (e.laserMesh) fxGroup.remove(e.laserMesh);
   for (const t of telegraphs) fxGroup.remove(t.mesh.group);
   for (const pr of projectiles) fxGroup.remove(pr.mesh);
-  pillars = []; traps = []; urns = []; pickups = []; enemies = []; projectiles = []; telegraphs = [];
+  pillars = []; traps = []; frostPatches = []; urns = []; pickups = []; enemies = []; projectiles = []; telegraphs = [];
   chestObj = null; shrineObj = null; portalObj = null;
   roomTransitionCooldown = 0.45;
   clearDamageNumbers();
@@ -2383,7 +3091,7 @@ function enterRoom(key, entryDir = null) {
   else if (entryDir === 'W') { p.x = -(HALF_W - 1.5); p.z = 0; }
   else if (entryDir === 'E') { p.x = +(HALF_W - 1.5); p.z = 0; }
   else { p.x = -5.5; p.z = 0; }
-  p.vx = 0; p.vz = 0;
+  p.vx = 0; p.vz = 0; p.onFrost = false;
   playerGroup.position.set(p.x, 0, p.z);
 
   // Room architecture by layout
@@ -2419,6 +3127,26 @@ function enterRoom(key, entryDir = null) {
     if (room.cleared) {
       spawnPortal(0, 0);
       spawnChest(3.5, 0, room.chestOpened);
+    }
+  }
+
+  // Biome-specific Frostburn Sanctum slippery/slowing ice patches (always clear of doorways & spawn)
+  if (currentBiome && currentBiome.id === 'sanctum') {
+    if (room.layout === 'start') {
+      addFrostPatch(3.4, -2.5, 2.05); addFrostPatch(3.4, 2.5, 2.05);
+    } else if (room.layout === 'pillars') {
+      addFrostPatch(0, -2.3, 2.15); addFrostPatch(0, 2.3, 2.15);
+    } else if (room.layout === 'cross') {
+      addFrostPatch(-4.4, 3.0, 2.05); addFrostPatch(4.4, -3.0, 2.05);
+    } else if (room.layout === 'traps') {
+      addFrostPatch(0, 0, 2.35);
+    } else if (room.layout === 'gauntlet') {
+      addFrostPatch(-6.4, -2.7, 2.0); addFrostPatch(6.4, 2.7, 2.0);
+    } else if (room.layout === 'boss') {
+      addFrostPatch(-3.1, -2.4, 2.05); addFrostPatch(3.1, 2.4, 2.05);
+      addFrostPatch(-3.1, 2.4, 2.05); addFrostPatch(3.1, -2.4, 2.05);
+    } else if (room.layout === 'treasure' || room.layout === 'event') {
+      addFrostPatch(-5.4, 0, 1.85); addFrostPatch(5.4, 0, 1.85);
     }
   }
 
@@ -2464,9 +3192,13 @@ function enterRoom(key, entryDir = null) {
 
 function updateBanner() {
   const r = run.rooms[run.curKey];
-  const label = { start: 'ENTRANCE HALL', combat: 'ASH CHAMBER', treasure: 'TREASURE VAULT', event: 'ANCIENT SHRINE', boss: 'BOSS SANCTUM' }[r.type] || 'CHAMBER';
+  const label = { start: 'ENTRANCE', combat: 'CHAMBER', treasure: 'TREASURE VAULT', event: 'ANCIENT SHRINE', boss: 'BOSS SANCTUM' }[r.type] || 'CHAMBER';
   const rom = ROMAN[Math.min(run.floor - 1, ROMAN.length - 1)] || String(run.floor);
-  $('room-banner').textContent = `REALM ${rom} · ${label}`;
+  const b = currentBiome || getBiome(run.floor);
+  const el = $('room-banner');
+  el.textContent = `REALM ${rom} · ${b.name} · ${label}`;
+  el.style.color = _light ? `color-mix(in srgb, ${b.uiVar} 76%, var(--foreground))` : b.uiVar;
+  el.style.borderColor = `color-mix(in srgb, ${b.uiVar} 42%, transparent)`;
 }
 
 function renderMinimap() {
@@ -2881,8 +3613,9 @@ function descendNextFloor() {
   enterRoom('0,0', null);
   if (healed > 0) spawnDamageNumber(p.x, 1.85, p.z, `+${healed} HP`, 'heal');
   sfx.descend();
-  addPunch({ trauma: 0.42, shakeAmt: 0.3, flashColor: PALETTE.cyan, flashAlpha: 0.25, flashDecay: 4.5, flashMode: 'pulse' });
-  showToast(`Descended to Realm ${ROMAN[Math.min(run.floor - 1, ROMAN.length - 1)] || run.floor}! (+${bonus} pts)`, 2.5);
+  const nextBiome = getBiome(run.floor);
+  addPunch({ trauma: 0.42, shakeAmt: 0.3, flashColor: nextBiome.accentHex, flashAlpha: 0.25, flashDecay: 4.5, flashMode: 'pulse' });
+  showToast(`Descended to Realm ${ROMAN[Math.min(run.floor - 1, ROMAN.length - 1)] || run.floor} · ${nextBiome.name}! (+${bonus} pts)`, 2.8);
   saveRunState();
 }
 
@@ -3321,25 +4054,32 @@ function update(dt) {
   if (p.bufSlash > 0 && p.atkCd <= 0) { p.bufSlash = 0; performSlash(); }
   if (wasPressed('heal') || touchInput.healTap) { touchInput.healTap = false; useFlask(); }
 
-  // Player Movement
+  // Player Movement (with Frostburn Sanctum slippery/slowing ice physics)
+  const onFrost = frostPatches.length > 0 && frostPatches.some(fp => Math.hypot(p.x - fp.x, p.z - fp.z) < fp.r - 0.12);
+  p.onFrost = onFrost;
   if (p.dashTimer > 0) {
     p.dashTimer -= dt;
     p.x += p.dashDx * 23 * dt;
     p.z += p.dashDz * 23 * dt;
-    if (random() < 0.6) emitBurst(p.x, 0.5, p.z, PALETTE.accent, 2, 1.8, 0.22);
+    if (random() < 0.6) emitBurst(p.x, 0.5, p.z, onFrost ? PALETTE.cyan : PALETTE.accent, 2, 1.8, 0.22);
   } else {
     let tx = 0, tz = 0;
+    const frostSlow = onFrost ? 0.76 : 1.0;
     if (mx !== 0 || mz !== 0) {
       const len = Math.hypot(mx, mz);
       const scale = Math.min(1, len);
-      tx = (mx / len) * st.moveSpeed * scale;
-      tz = (mz / len) * st.moveSpeed * scale;
+      tx = (mx / len) * st.moveSpeed * scale * frostSlow;
+      tz = (mz / len) * st.moveSpeed * scale * frostSlow;
       if (!useMouseAim) p.facing = Math.atan2(tx, tz);
     }
-    p.vx = THREE.MathUtils.damp(p.vx, tx, 14, dt);
-    p.vz = THREE.MathUtils.damp(p.vz, tz, 14, dt);
+    const traction = onFrost ? 3.2 : 14;
+    p.vx = THREE.MathUtils.damp(p.vx, tx, traction, dt);
+    p.vz = THREE.MathUtils.damp(p.vz, tz, traction, dt);
     p.x += p.vx * dt;
     p.z += p.vz * dt;
+    if (onFrost && Math.hypot(p.vx, p.vz) > 1.8 && random() < dt * 10) {
+      emitBurst(p.x, 0.12, p.z, PALETTE.cyan, 1, 1.4, 0.28);
+    }
   }
   clampToRoom(p, 0.52);
 
@@ -3443,7 +4183,8 @@ function update(dt) {
   for (const e of [...enemies]) {
     e.flash = Math.max(0, e.flash - dt);
     e.chill = Math.max(0, e.chill - dt);
-    const slowMult = e.chill > 0 ? 0.65 : 1.0;
+    const eOnFrost = frostPatches.length > 0 && frostPatches.some(fp => Math.hypot(e.x - fp.x, e.z - fp.z) < fp.r);
+    const slowMult = (e.chill > 0 ? 0.65 : 1.0) * (eOnFrost ? 0.85 : 1.0);
     const dx = p.x - e.x, dz = p.z - e.z;
     const dist = Math.hypot(dx, dz) || 0.001;
     const nx = dx / dist, nz = dz / dist;
@@ -3725,15 +4466,26 @@ function draw(dt) {
     if (toastTimer <= 0) $('toast').classList.remove('show');
   }
 
-  // Flicker corner braziers
+  // Flicker corner braziers & biome atmospheric pulse
+  const bMode = currentBiome ? currentBiome.id : 'crypt';
+  const flickerSpd = bMode === 'foundry' ? 14 : bMode === 'abyss' ? 13 : bMode === 'sanctum' ? 8 : 11;
+  const flameBaseH = bMode === 'abyss' ? 1.15 : bMode === 'foundry' ? 1.08 : 0.9;
   for (const b of brazierFlames) {
-    const f = 0.85 + Math.sin(_visTime * 11 + b.phase) * 0.18;
-    b.flame.scale.set(0.95 + Math.sin(_visTime * 9 + b.phase) * 0.1, f, 0.95);
+    const f = flameBaseH + Math.sin(_visTime * flickerSpd + b.phase) * 0.20;
+    b.flame.scale.set(0.95 + Math.sin(_visTime * (flickerSpd - 2) + b.phase) * 0.12, f, 0.95);
     b.core.scale.set(0.55, f * 0.65, 0.55);
+  }
+  if (biomeLight && currentBiome && currentBiome.biomeLightIntensity > 0) {
+    biomeLight.intensity = currentBiome.biomeLightIntensity * (1 + Math.sin(_visTime * 2.6) * currentBiome.biomeLightPulse);
+  }
+  if (runePlane && currentBiome && currentBiome.runeSpin !== 0) {
+    runePlane.rotation.z += dt * currentBiome.runeSpin;
   }
 
   // Animate player visuals
   if (p) {
+    MAT.playerRing.color.set(p.onFrost ? PALETTE.cyan : PALETTE.accent);
+    MAT.playerRing.opacity = p.onFrost ? 0.82 : 0.55;
     playerGroup.position.x = THREE.MathUtils.damp(playerGroup.position.x, p.x, 22, dt);
     playerGroup.position.z = THREE.MathUtils.damp(playerGroup.position.z, p.z, 22, dt);
     const speedMag = Math.hypot(p.vx, p.vz);
@@ -3905,14 +4657,60 @@ function draw(dt) {
     portalObj.inner.scale.setScalar(1.12 * s);
   }
 
-  // Drift ambient ash particles
+  // Drift biome ambient particles (falling ash / rising sparks / frost crystals / abyssal vortex)
   const posAttr = ambientPoints.geometry.attributes.position;
+  const pMode = currentBiome ? currentBiome.particleMode : 'fall';
   for (let i = 0; i < posAttr.count; i++) {
-    let y = ambientPos[i * 3 + 1] + dt * 0.45;
-    let x = ambientPos[i * 3] + Math.sin(_visTime + i) * dt * 0.2;
-    if (y > 4.6) { y = 0.05; x = (Math.random() * 2 - 1) * (HALF_W + 1); }
+    const sd = ambientSeed ? ambientSeed[i] : 0.5;
+    let x = ambientPos[i * 3];
+    let y = ambientPos[i * 3 + 1];
+    let z = ambientPos[i * 3 + 2];
+    if (pMode === 'fall') {
+      // Realm I — Ashen Crypt: gentle falling ash flakes
+      y -= dt * (0.42 + sd * 0.34);
+      x += Math.sin(_visTime * 1.1 + i * 0.7) * dt * 0.32;
+      z += Math.cos(_visTime * 0.9 + i * 0.5) * dt * 0.20;
+      if (y < 0.05) {
+        y = 4.6 + sd * 0.6;
+        x = (Math.random() * 2 - 1) * (HALF_W + 1);
+        z = (Math.random() * 2 - 1) * (HALF_D + 1);
+      }
+    } else if (pMode === 'rise') {
+      // Realm II — Cinder Foundry: lively rising furnace sparks
+      y += dt * (1.25 + sd * 1.05);
+      x += Math.sin(_visTime * 4.2 + i * 1.9) * dt * 0.65;
+      z += Math.cos(_visTime * 3.6 + i * 1.3) * dt * 0.45;
+      if (y > 4.9) {
+        y = 0.05;
+        x = (Math.random() * 2 - 1) * (HALF_W + 1);
+        z = (Math.random() * 2 - 1) * (HALF_D + 1);
+      }
+    } else if (pMode === 'frost') {
+      // Realm III — Frostburn Sanctum: drifting crystalline frost motes
+      y -= dt * (0.28 + sd * 0.24);
+      x += Math.sin(_visTime * 1.6 + i * 1.1) * dt * 0.48;
+      z += Math.cos(_visTime * 1.4 + i * 0.9) * dt * 0.42;
+      if (y < 0.05) {
+        y = 4.7 + sd * 0.5;
+        x = (Math.random() * 2 - 1) * (HALF_W + 1);
+        z = (Math.random() * 2 - 1) * (HALF_D + 1);
+      }
+    } else {
+      // Realm IV+ — Eternal Abyss: swirling rising arcane void storm
+      y += dt * (0.95 + sd * 0.85);
+      const ang = Math.atan2(z, x) + dt * (0.42 + sd * 0.35);
+      const rad = Math.max(1.2, Math.hypot(x, z));
+      x = Math.cos(ang) * rad;
+      z = Math.sin(ang) * rad;
+      if (y > 5.0 || Math.abs(x) > HALF_W + 2 || Math.abs(z) > HALF_D + 2) {
+        y = 0.05;
+        x = (Math.random() * 2 - 1) * (HALF_W + 1);
+        z = (Math.random() * 2 - 1) * (HALF_D + 1);
+      }
+    }
     ambientPos[i * 3] = x;
     ambientPos[i * 3 + 1] = y;
+    ambientPos[i * 3 + 2] = z;
   }
   posAttr.needsUpdate = true;
 
