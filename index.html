@@ -40,6 +40,45 @@
   #room-banner { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--yellow); padding: 3px 10px; border-radius: 6px; background: color-mix(in srgb, var(--background) 76%, transparent); border: 1px solid color-mix(in srgb, var(--yellow) 30%, transparent); }
 
   #hit-flash { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; }
+  #dmg-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 4; }
+  .dmg-num {
+    position: absolute; left: 0; top: 0;
+    font-weight: 800; line-height: 1; white-space: nowrap; letter-spacing: 0.4px;
+    will-change: transform, opacity; display: none;
+    text-shadow:
+      0 1.5px 0 var(--background), 0 -1.5px 0 var(--background),
+      1.5px 0 0 var(--background), -1.5px 0 0 var(--background),
+      0 2px 6px color-mix(in srgb, var(--background) 92%, transparent);
+  }
+  .dmg-num.normal { font-size: 17px; color: var(--foreground); }
+  .dmg-num.crit {
+    font-size: 25px; letter-spacing: 0.8px; color: var(--yellow);
+    text-shadow:
+      0 2px 0 var(--background), 0 -2px 0 var(--background),
+      2px 0 0 var(--background), -2px 0 0 var(--background),
+      0 0 10px color-mix(in srgb, var(--yellow) 45%, transparent);
+  }
+  .dmg-num.heal {
+    font-size: 18px; color: var(--green);
+    text-shadow:
+      0 1.5px 0 var(--background), 0 -1.5px 0 var(--background),
+      1.5px 0 0 var(--background), -1.5px 0 0 var(--background),
+      0 0 9px color-mix(in srgb, var(--green) 40%, transparent);
+  }
+  .dmg-num.slow {
+    font-size: 14px; letter-spacing: 1px; color: var(--blue);
+    text-shadow:
+      0 1.5px 0 var(--background), 0 -1.5px 0 var(--background),
+      1.5px 0 0 var(--background), -1.5px 0 0 var(--background),
+      0 0 8px color-mix(in srgb, var(--blue) 42%, transparent);
+  }
+  .dmg-num.player {
+    font-size: 21px; color: var(--red);
+    text-shadow:
+      0 2px 0 var(--background), 0 -2px 0 var(--background),
+      2px 0 0 var(--background), -2px 0 0 var(--background),
+      0 0 10px color-mix(in srgb, var(--red) 45%, transparent);
+  }
 
   .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   #minimap-wrap { padding: 8px; border-radius: 10px; background: color-mix(in srgb, var(--background) 82%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); }
@@ -257,6 +296,7 @@
 </head>
 <body>
 <div id="hit-flash"></div>
+<div id="dmg-layer"></div>
 <div id="hud">
   <div class="hud-left">
     <div class="hud-card">
@@ -1009,6 +1049,9 @@ let burstPoints, burstPos, burstCol, burstVel, burstLife, burstMaxLife, burstCur
 let impactLight = null;
 const MAX_SHOCKWAVES = 14;
 let shockwaves = [], shockCursor = 0;
+const MAX_DMG_NUMS = 36;
+let dmgNums = [], dmgNumCursor = 0;
+const _dmgProj = new THREE.Vector3();
 
 // Dynamic room entities
 let pillars = [], traps = [], urns = [], pickups = [], enemies = [], projectiles = [], telegraphs = [];
@@ -1474,6 +1517,21 @@ function build() {
     shockwaves.push({ mesh, mat, life: 0, maxLife: 0.2, startR: 0.3, endR: 2.0 });
   }
 
+  // Pooled DOM floating damage & status numbers (reused with zero per-frame DOM churn)
+  const dmgLayer = $('dmg-layer');
+  dmgNums = [];
+  for (let i = 0; i < MAX_DMG_NUMS; i++) {
+    const el = document.createElement('div');
+    el.className = 'dmg-num normal';
+    dmgLayer.appendChild(el);
+    dmgNums.push({
+      el, active: false, kind: 'normal',
+      wx: 0, wy: 0, wz: 0,
+      vx: 0, vy: 0,
+      life: 0, maxLife: 0.75,
+    });
+  }
+
   // Ambient Drifting Ash Particles
   const ambCount = 110;
   ambientPos = new Float32Array(ambCount * 3);
@@ -1819,6 +1877,37 @@ function spawnShockwave(x, y, z, colorHex, startR = 0.35, endR = 2.4, duration =
   sw.endR = endR;
   sw.life = duration;
   sw.maxLife = duration;
+}
+
+function clearDamageNumbers() {
+  for (const dn of dmgNums) {
+    if (!dn.active) continue;
+    dn.active = false;
+    dn.life = 0;
+    dn.el.style.display = 'none';
+  }
+}
+
+function spawnDamageNumber(x, y, z, text, kind = 'normal') {
+  if (!dmgNums.length) return;
+  const idx = dmgNumCursor % MAX_DMG_NUMS;
+  dmgNumCursor += 1;
+  const dn = dmgNums[idx];
+  const spread = (((idx * 0.6180339887) % 1) - 0.5) * 0.85;
+  const zSpread = ((((idx + 7) * 0.3819660113) % 1) - 0.5) * 0.35;
+  dn.active = true;
+  dn.kind = kind;
+  dn.wx = x + spread;
+  dn.wy = y;
+  dn.wz = z + zSpread;
+  dn.vx = kind === 'slow' ? 0 : spread * 0.55;
+  dn.vy = kind === 'crit' ? 2.4 : kind === 'slow' ? 2.55 : 2.15;
+  dn.maxLife = kind === 'crit' ? 1.05 : (kind === 'heal' || kind === 'player') ? 1.02 : kind === 'slow' ? 0.95 : 0.85;
+  dn.life = dn.maxLife;
+  dn.el.textContent = text;
+  dn.el.className = `dmg-num ${kind}`;
+  dn.el.style.opacity = '0';
+  dn.el.style.display = 'block';
 }
 
 function addPunch({
@@ -2286,6 +2375,7 @@ function enterRoom(key, entryDir = null) {
   pillars = []; traps = []; urns = []; pickups = []; enemies = []; projectiles = []; telegraphs = [];
   chestObj = null; shrineObj = null; portalObj = null;
   roomTransitionCooldown = 0.45;
+  clearDamageNumbers();
 
   // Position player by entry doorway
   if (entryDir === 'N') { p.x = 0; p.z = -(HALF_D - 1.35); }
@@ -2509,7 +2599,12 @@ function triggerRelicModal(heading, sub) {
     apply: () => {
       p.relics[rel.id] = (p.relics[rel.id] || 0) + 1;
       run.relicsCollected = (run.relicsCollected || 0) + 1;
-      if (rel.id === 'ward') { const st = getStats(); p.maxHp = st.maxHp; p.hp = Math.min(p.maxHp, p.hp + 20); }
+      if (rel.id === 'ward') {
+        const prevHp = p.hp;
+        const st = getStats(); p.maxHp = st.maxHp; p.hp = Math.min(p.maxHp, p.hp + 20);
+        const healed = Math.round(p.hp - prevHp);
+        if (healed > 0) spawnDamageNumber(p.x, 1.85, p.z, `+${healed} HP`, 'heal');
+      }
       showToast(`Claimed ${rel.name}!`, 2.0);
       emitBurst(p.x, 1.0, p.z, rel.color, 20, 6, 0.55);
     },
@@ -2526,7 +2621,10 @@ function triggerShrineModal() {
       tag: 'BLOOD PACT', title: 'Cinder Oath',
       desc: 'Sacrifice 20% current HP to permanently gain +30% Damage for this run.',
       apply: () => {
+        const prevHp = p.hp;
         p.hp = Math.max(10, Math.round(p.hp * 0.8));
+        const lost = Math.round(prevHp - p.hp);
+        if (lost > 0) spawnDamageNumber(p.x, 1.85, p.z, `-${lost}`, 'player');
         p.dmgBonus += 0.30;
         addPunch({ trauma: 0.55, shakeAmt: 0.38, flashColor: PALETTE.red, flashAlpha: 0.38, flashDecay: 5.5, lightX: p.x, lightZ: p.z, lightColor: PALETTE.red, lightIntensity: 3.5 });
         spawnShockwave(p.x, 0.15, p.z, PALETTE.red, 0.4, 3.2, 0.3);
@@ -2539,7 +2637,10 @@ function triggerShrineModal() {
       tag: 'SANCTUARY', title: 'Ember Rest',
       desc: 'Restore 50% Max HP and refill +1 Healing Flask.',
       apply: () => {
+        const prevHp = p.hp;
         p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.5));
+        const healed = Math.round(p.hp - prevHp);
+        if (healed > 0) spawnDamageNumber(p.x, 1.85, p.z, `+${healed} HP`, 'heal');
         p.flasks = Math.min(p.maxFlasks + 2, p.flasks + 1);
         showToast('Restored vitality and +1 Flask!', 2.2);
         emitBurst(p.x, 1.0, p.z, PALETTE.green, 22, 5.5, 0.55);
@@ -2763,6 +2864,7 @@ function reset() {
   lastShownScore = Math.floor(score);
   if (impactLight) impactLight.intensity = 0;
   for (const sw of shockwaves) { sw.life = 0; sw.mesh.visible = false; }
+  clearDamageNumbers();
   updateHud();
   updateTitleMeta();
 }
@@ -2772,9 +2874,12 @@ function descendNextFloor() {
   if (run.floor > meta.bestFloor) { meta.bestFloor = run.floor; saveMeta(); }
   const bonus = Math.round((250 + run.floor * 120) * getStats().ashMult);
   score += bonus;
+  const prevHp = p.hp;
   p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.25));
+  const healed = Math.round(p.hp - prevHp);
   run.rooms = generateFloor(run.floor);
   enterRoom('0,0', null);
+  if (healed > 0) spawnDamageNumber(p.x, 1.85, p.z, `+${healed} HP`, 'heal');
   sfx.descend();
   addPunch({ trauma: 0.42, shakeAmt: 0.3, flashColor: PALETTE.cyan, flashAlpha: 0.25, flashDecay: 4.5, flashMode: 'pulse' });
   showToast(`Descended to Realm ${ROMAN[Math.min(run.floor - 1, ROMAN.length - 1)] || run.floor}! (+${bonus} pts)`, 2.5);
@@ -2815,7 +2920,13 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
   e.flash = isCrit ? 0.17 : 0.13;
   e.flashCrit = isCrit;
   e.hitPunch = isCrit ? 1.0 : 0.72;
-  if (relicCount('frost') > 0) e.chill = 2.2;
+  const numY = e.kind === 'boss' ? 2.95 : e.kind === 'brute' ? 2.35 : 2.05;
+  spawnDamageNumber(e.x, numY, e.z, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? 'crit' : 'normal');
+  if (relicCount('frost') > 0) {
+    const wasChilled = e.chill > 0.35;
+    e.chill = 2.2;
+    if (!wasChilled && e.hp > 0) spawnDamageNumber(e.x, numY + 0.92, e.z, 'SLOW', 'slow');
+  }
   const kb = e.kind === 'boss' ? 2.2 : e.kind === 'brute' ? 4.8 : 9.4;
   e.vx += knockX * kb;
   e.vz += knockZ * kb;
@@ -2899,7 +3010,10 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false) {
     if (random() < (isBoss ? 1.0 : 0.18)) spawnPickup('hp', e.x, e.z, 18);
     // Vampiric Fang heal
     if (relicCount('vamp') > 0) {
+      const prevHp = p.hp;
       p.hp = Math.min(p.maxHp, p.hp + 6 + (relicCount('vamp') - 1) * 4);
+      const healed = Math.round(p.hp - prevHp);
+      if (healed > 0) spawnDamageNumber(p.x, 1.85, p.z, `+${healed} HP`, 'heal');
     }
     enemies = enemies.filter(x => x !== e);
     resolveRoomClear();
@@ -2911,6 +3025,7 @@ function damagePlayer(rawDmg, srcX, srcZ) {
   const st = getStats();
   const dmg = Math.max(1, Math.round(rawDmg * st.dmgReduce));
   p.hp -= dmg;
+  spawnDamageNumber(p.x, 1.85, p.z, `-${dmg}`, 'player');
   p.invuln = 0.85;
   p.hurtFlash = 0.24;
   p.squash = -0.85;
@@ -2941,6 +3056,7 @@ function damagePlayer(rawDmg, srcX, srcZ) {
     if ((meta.skills.phoenix || 0) >= 1 && !p.phoenixUsed) {
       p.phoenixUsed = true;
       p.hp = Math.round(p.maxHp * 0.45);
+      spawnDamageNumber(p.x, 2.2, p.z, `+${p.hp} HP`, 'heal');
       p.invuln = 1.6;
       emitBurst(p.x, 1.0, p.z, PALETTE.yellow, 48, 9.5, 0.78);
       spawnShockwave(p.x, 0.2, p.z, PALETTE.yellow, 0.5, 6.2, 0.45);
@@ -3130,8 +3246,11 @@ function performDash(mx, mz) {
 function useFlask() {
   if (p.flasks <= 0 || p.hp >= p.maxHp) return;
   p.flasks -= 1;
+  const prevHp = p.hp;
   const amt = getStats().healAmt;
   p.hp = Math.min(p.maxHp, p.hp + amt);
+  const healed = Math.max(1, Math.round(p.hp - prevHp));
+  spawnDamageNumber(p.x, 1.85, p.z, `+${healed} HP`, 'heal');
   emitBurst(p.x, 0.9, p.z, PALETTE.green, 22, 4.8, 0.6);
   spawnShockwave(p.x, 0.15, p.z, PALETTE.green, 0.35, 2.5, 0.3);
   sfx.flask();
@@ -3568,7 +3687,10 @@ function update(dt) {
           p.xp -= p.xpNext;
           p.level += 1;
           p.xpNext = Math.round(p.xpNext * 1.45 + 15);
+          const prevHp = p.hp;
           p.hp = Math.min(p.maxHp, p.hp + 15);
+          const healed = Math.round(p.hp - prevHp);
+          if (healed > 0) spawnDamageNumber(p.x, 1.85, p.z, `+${healed} HP`, 'heal');
           sfx.levelUp();
           spawnShockwave(p.x, 0.16, p.z, PALETTE.cyan, 0.4, 3.6, 0.36);
           addPunch({ trauma: 0.35, shakeAmt: 0.2, flashColor: PALETTE.cyan, flashAlpha: 0.26, flashDecay: 4.5, flashMode: 'pulse', lightX: p.x, lightZ: p.z, lightColor: PALETTE.cyan, lightIntensity: 3.6 });
@@ -3578,7 +3700,10 @@ function update(dt) {
         run.runAsh += pk.amount;
         sfx.pickup('ash');
       } else if (pk.kind === 'hp') {
+        const prevHp = p.hp;
         p.hp = Math.min(p.maxHp, p.hp + pk.amount);
+        const healed = Math.round(p.hp - prevHp);
+        if (healed > 0) spawnDamageNumber(p.x, 1.85, p.z, `+${healed} HP`, 'heal');
         sfx.pickup('hp');
         emitBurst(p.x, 0.8, p.z, PALETTE.green, 8, 3.5, 0.35);
       }
@@ -3653,6 +3778,56 @@ function draw(dt) {
     camera.position.set(camBasePos.x + camLeadX + camKickX + jx, camBasePos.y + jy, camBasePos.z + camLeadZ + camKickZ + jz);
     camera.lookAt(camBaseTarget.x + camLeadX * 0.5 + camKickX * 0.45, camBaseTarget.y, camBaseTarget.z + camLeadZ * 0.5 + camKickZ * 0.45);
     camera.rotation.z += Math.sin(_visTime * 59.3) * t2 * 0.032;
+  }
+
+  // Update & project pooled floating damage / status numbers
+  let hasActiveDmg = false;
+  for (const dn of dmgNums) { if (dn.active) { hasActiveDmg = true; break; } }
+  if (hasActiveDmg) {
+    const advance = (state === 'playing' || state === 'over' || state === 'won') && !activeModal && !treeOpen && !statsOpen;
+    camera.updateMatrixWorld();
+    const w = innerWidth, h = innerHeight;
+    for (const dn of dmgNums) {
+      if (!dn.active) continue;
+      if (advance) {
+        dn.life -= dt;
+        if (dn.life <= 0) {
+          dn.active = false;
+          dn.el.style.display = 'none';
+          continue;
+        }
+        const t = 1 - dn.life / dn.maxLife;
+        const drag = Math.max(0.18, 1 - t * 0.82);
+        dn.wx += dn.vx * drag * dt;
+        dn.wy += dn.vy * drag * dt;
+      }
+      _dmgProj.set(dn.wx, dn.wy, dn.wz).project(camera);
+      if (_dmgProj.z < -1 || _dmgProj.z > 1) {
+        dn.el.style.opacity = '0';
+        continue;
+      }
+      const sx = (_dmgProj.x * 0.5 + 0.5) * w;
+      const sy = (-_dmgProj.y * 0.5 + 0.5) * h;
+      const t = 1 - dn.life / dn.maxLife;
+      let sc = 1;
+      if (dn.kind === 'crit') {
+        if (t < 0.13) sc = 0.62 + (t / 0.13) * 0.88;
+        else if (t < 0.34) sc = 1.50 - ((t - 0.13) / 0.21) * 0.42;
+        else sc = 1.08 - ((t - 0.34) / 0.66) * 0.14;
+      } else {
+        if (t < 0.14) sc = 0.78 + (t / 0.14) * 0.34;
+        else if (t < 0.32) sc = 1.12 - ((t - 0.14) / 0.18) * 0.12;
+        else sc = 1.0 - ((t - 0.32) / 0.68) * 0.08;
+      }
+      let op = 1;
+      if (t < 0.08) op = t / 0.08;
+      else if (t > 0.56) {
+        const f = (t - 0.56) / 0.44;
+        op = (1 - f) * (1 - f);
+      }
+      dn.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${sc.toFixed(3)})`;
+      dn.el.style.opacity = op.toFixed(3);
+    }
   }
 
   // Decay dynamic impact light
