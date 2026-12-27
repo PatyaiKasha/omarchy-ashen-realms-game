@@ -1083,11 +1083,12 @@ function makeWallTexture() {
   const edge = mixCol(PALETTE.muted, PALETTE.foreground, 0.28);
   ctx.fillStyle = '#' + line.getHexString();
   ctx.fillRect(0, 0, 256, 128);
+  const shades = [0, 0.14, 0.28, 0.14];
   for (let row = 0; row < 4; row++) {
     const off = (row % 2) * 32;
     for (let b = -1; b < 5; b++) {
       const bx = b * 64 + off, by = row * 32;
-      ctx.fillStyle = '#' + base.clone().lerp(edge, ((b + row) % 3) * 0.14).getHexString();
+      ctx.fillStyle = '#' + base.clone().lerp(edge, shades[((b + row) % 4 + 4) % 4]).getHexString();
       ctx.fillRect(bx + 2, by + 2, 60, 28);
       ctx.fillStyle = '#' + edge.getHexString();
       ctx.fillRect(bx + 2, by + 2, 60, 3);
@@ -1095,7 +1096,7 @@ function makeWallTexture() {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 1);
+  tex.repeat.set(1, 1);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -1267,26 +1268,52 @@ function build() {
   runePlane.position.y = 0.015;
   chamber.add(runePlane);
 
-  // Walls with centered doorway cutouts on N, S, E, W
-  const makeWallSeg = (w, d, x, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, WALL_H, d), MAT.wall);
+  // Walls with centered doorway cutouts on N, S, E, W (uniform brick UV scale on every face)
+  const WALL_TILE_W = 2.6;
+  const makeWallGeo = (len, h, thick) => {
+    const geo = new THREE.BoxGeometry(len, h, thick);
+    const uv = geo.attributes.uv;
+    const scales = [
+      [thick / WALL_TILE_W, h / WALL_H],
+      [thick / WALL_TILE_W, h / WALL_H],
+      [len / WALL_TILE_W, thick / WALL_T],
+      [len / WALL_TILE_W, thick / WALL_T],
+      [len / WALL_TILE_W, h / WALL_H],
+      [len / WALL_TILE_W, h / WALL_H],
+    ];
+    for (let face = 0; face < 6; face++) {
+      const [su, sv] = scales[face];
+      for (let v = 0; v < 4; v++) {
+        const idx = face * 4 + v;
+        uv.setXY(idx, uv.getX(idx) * su, uv.getY(idx) * sv);
+      }
+    }
+    uv.needsUpdate = true;
+    return geo;
+  };
+  const hSegW = HALF_W - DOOR_W / 2 + WALL_T;
+  const vSegD = HALF_D - DOOR_W / 2;
+  const hWallGeo = makeWallGeo(hSegW, WALL_H, WALL_T);
+  const vWallGeo = makeWallGeo(vSegD, WALL_H, WALL_T);
+  const plugWallGeo = makeWallGeo(DOOR_W, WALL_H, WALL_T);
+  const placeWallSeg = (geo, x, z, rotY = 0) => {
+    const m = new THREE.Mesh(geo, MAT.wall);
     m.position.set(x, WALL_H / 2, z);
+    m.rotation.y = rotY;
     m.castShadow = true;
     m.receiveShadow = true;
     chamber.add(m);
   };
-  const hSegW = HALF_W - DOOR_W / 2 + WALL_T;
-  const vSegD = HALF_D - DOOR_W / 2;
   // North & South wall segments
-  makeWallSeg(hSegW, WALL_T, -(DOOR_W / 2 + hSegW / 2), -(HALF_D + WALL_T / 2));
-  makeWallSeg(hSegW, WALL_T, +(DOOR_W / 2 + hSegW / 2), -(HALF_D + WALL_T / 2));
-  makeWallSeg(hSegW, WALL_T, -(DOOR_W / 2 + hSegW / 2), +(HALF_D + WALL_T / 2));
-  makeWallSeg(hSegW, WALL_T, +(DOOR_W / 2 + hSegW / 2), +(HALF_D + WALL_T / 2));
-  // West & East wall segments
-  makeWallSeg(WALL_T, vSegD, -(HALF_W + WALL_T / 2), -(DOOR_W / 2 + vSegD / 2));
-  makeWallSeg(WALL_T, vSegD, -(HALF_W + WALL_T / 2), +(DOOR_W / 2 + vSegD / 2));
-  makeWallSeg(WALL_T, vSegD, +(HALF_W + WALL_T / 2), -(DOOR_W / 2 + vSegD / 2));
-  makeWallSeg(WALL_T, vSegD, +(HALF_W + WALL_T / 2), +(DOOR_W / 2 + vSegD / 2));
+  placeWallSeg(hWallGeo, -(DOOR_W / 2 + hSegW / 2), -(HALF_D + WALL_T / 2));
+  placeWallSeg(hWallGeo, +(DOOR_W / 2 + hSegW / 2), -(HALF_D + WALL_T / 2));
+  placeWallSeg(hWallGeo, -(DOOR_W / 2 + hSegW / 2), +(HALF_D + WALL_T / 2));
+  placeWallSeg(hWallGeo, +(DOOR_W / 2 + hSegW / 2), +(HALF_D + WALL_T / 2));
+  // West & East wall segments (rotated so brick courses run along the wall)
+  placeWallSeg(vWallGeo, -(HALF_W + WALL_T / 2), -(DOOR_W / 2 + vSegD / 2), Math.PI / 2);
+  placeWallSeg(vWallGeo, -(HALF_W + WALL_T / 2), +(DOOR_W / 2 + vSegD / 2), Math.PI / 2);
+  placeWallSeg(vWallGeo, +(HALF_W + WALL_T / 2), -(DOOR_W / 2 + vSegD / 2), Math.PI / 2);
+  placeWallSeg(vWallGeo, +(HALF_W + WALL_T / 2), +(DOOR_W / 2 + vSegD / 2), Math.PI / 2);
 
   // Corner Braziers
   brazierFlames = [];
@@ -1307,18 +1334,19 @@ function build() {
 
   // Doorways (N, S, E, W): each has a wall filler (when absent), a portal glow (when open), and rune seal bars (when locked)
   const doorSpec = {
-    N: { x: 0, z: -(HALF_D + WALL_T / 2), rot: 0, w: DOOR_W + 0.2, d: WALL_T },
-    S: { x: 0, z: +(HALF_D + WALL_T / 2), rot: 0, w: DOOR_W + 0.2, d: WALL_T },
-    W: { x: -(HALF_W + WALL_T / 2), z: 0, rot: Math.PI / 2, w: DOOR_W + 0.2, d: WALL_T },
-    E: { x: +(HALF_W + WALL_T / 2), z: 0, rot: Math.PI / 2, w: DOOR_W + 0.2, d: WALL_T },
+    N: { x: 0, z: -(HALF_D + WALL_T / 2), rot: 0 },
+    S: { x: 0, z: +(HALF_D + WALL_T / 2), rot: 0 },
+    W: { x: -(HALF_W + WALL_T / 2), z: 0, rot: Math.PI / 2 },
+    E: { x: +(HALF_W + WALL_T / 2), z: 0, rot: Math.PI / 2 },
   };
   for (const [dir, sp] of Object.entries(doorSpec)) {
     const g = new THREE.Group();
     g.position.set(sp.x, 0, sp.z);
     g.rotation.y = sp.rot;
-    const plug = new THREE.Mesh(new THREE.BoxGeometry(sp.w, WALL_H, sp.d), MAT.wall);
+    const plug = new THREE.Mesh(plugWallGeo, MAT.wall);
     plug.position.y = WALL_H / 2;
     plug.castShadow = true;
+    plug.receiveShadow = true;
     g.add(plug);
 
     const arch = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W + 0.5, 0.35, WALL_T + 0.2), MAT.pillar);
