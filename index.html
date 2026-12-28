@@ -3591,6 +3591,23 @@ function updateEnemyHpBar(e) {
   e.mesh.userData.hpFg.position.x = -(1 - pct) * (w * 0.5);
 }
 
+function getFloorCombatCleared() {
+  if (!run || !run.rooms) return 0;
+  let n = 0;
+  for (const r of Object.values(run.rooms)) {
+    if (r.cleared && r.type === 'combat') n++;
+  }
+  return n;
+}
+
+function getDifficultyProgress() {
+  if (!run) return 0;
+  const f = run.floor || 1;
+  const startCleared = run.rooms && run.rooms['0,0'] && run.rooms['0,0'].cleared ? 1 : 0;
+  const combatCleared = getFloorCombatCleared();
+  return (f - 1) + Math.min(0.85, (startCleared + combatCleared) * 0.18);
+}
+
 function spawnEnemy(kind, x, z, hpScale = 1, eliteMod = null) {
   const isElite = !!(eliteMod && ELITE_MODS[eliteMod] && kind !== 'boss');
   const mod = isElite ? eliteMod : null;
@@ -3601,28 +3618,34 @@ function spawnEnemy(kind, x, z, hpScale = 1, eliteMod = null) {
   mesh.scale.setScalar(baseScale * 0.25);
   entityGroup.add(mesh);
   const f = run.floor;
-  const floorHpMult = 1 + (f - 1) * 0.48 + (f - 1) * (f - 1) * 0.08;
-  const floorDmgMult = 1 + (f - 1) * 0.24;
+  const prog = getDifficultyProgress();
+  const floorHpMult = 0.82 + prog * 0.44 + prog * prog * 0.055;
+  const floorDmgMult = kind === 'boss' ? (0.80 + (f - 1) * 0.23) : (0.78 + prog * 0.22);
+  const speedMult = 0.90 + Math.min(0.42, prog * 0.095);
+  const paceCdMult = Math.max(0.82, 1.22 - prog * 0.11);
+  const paceWindupMult = Math.max(0.86, 1.18 - prog * 0.09);
+  const eliteHpMult = 1.70 + Math.min(0.55, (f - 1) * 0.20);
+  const eliteDmgMult = 1.18 + Math.min(0.18, (f - 1) * 0.07);
   const spec = {
     stalker: { hp: 48, spd: 4.45, dmg: 15, xp: 15, score: 65, ash: 3 },
     cultist: { hp: 44, spd: 3.15, dmg: 16, xp: 19, score: 90, ash: 4 },
     brute:   { hp: 118, spd: 2.9, dmg: 25, xp: 32, score: 145, ash: 7 },
-    boss:    { hp: Math.round(580 * Math.pow(1.52, f - 1)), spd: 3.65, dmg: 26, xp: 140, score: 750, ash: 40 + f * 14 },
+    boss:    { hp: Math.round(470 * Math.pow(1.42, f - 1) * (1 + (f - 1) * 0.06)), spd: 3.65, dmg: 26, xp: 140, score: 750, ash: 40 + f * 14 },
   }[kind];
-  const maxHp = Math.round(spec.hp * hpScale * (kind === 'boss' ? 1 : floorHpMult) * (isElite ? 2.15 : 1));
+  const maxHp = Math.round(spec.hp * hpScale * (kind === 'boss' ? 1 : floorHpMult) * (isElite ? eliteHpMult : 1));
   const isSwift = mod === 'swift';
   const enemy = {
     kind, elite: mod, baseScale, mesh, radius, x, z, vx: 0, vz: 0,
     hp: maxHp, maxHp,
-    speed: spec.spd * (1 + (f - 1) * 0.075) * (isSwift ? 1.42 : 1.0),
-    cdMult: isSwift ? 0.62 : 1.0,
-    windupMult: isSwift ? 0.72 : 1.0,
-    dmg: Math.round(spec.dmg * floorDmgMult * (isElite ? 1.32 : 1)),
+    speed: spec.spd * speedMult * (isSwift ? 1.38 : 1.0),
+    cdMult: (isSwift ? 0.65 : 1.0) * paceCdMult,
+    windupMult: (isSwift ? 0.75 : 1.0) * paceWindupMult,
+    dmg: Math.round(spec.dmg * floorDmgMult * (isElite ? eliteDmgMult : 1)),
     xp: Math.round(spec.xp * (isElite ? 2.2 : 1)),
     scoreVal: Math.round(spec.score * (isElite ? 2.5 : 1)),
     ashVal: Math.round(spec.ash * (isElite ? 2.6 : 1)),
-    state: 'spawn', timer: kind === 'boss' ? 0.9 : 0.65,
-    cd: (kind === 'boss' ? 1.05 : 0.65 + random() * 0.65) * (isSwift ? 0.68 : 1),
+    state: 'spawn', timer: kind === 'boss' ? 0.95 : 0.68,
+    cd: (kind === 'boss' ? Math.max(0.95, 1.30 - (f - 1) * 0.10) : (0.75 + random() * 0.65) * paceCdMult) * (isSwift ? 0.72 : 1),
     flash: 0, flashCrit: false, hitPunch: 0, chill: 0, aimX: 0, aimZ: 1,
     laserMesh: null, attackIdx: 0,
     strafeDir: random() < 0.5 ? -1 : 1,
@@ -3985,11 +4008,28 @@ function enterRoom(key, entryDir = null) {
       addPunch({ trauma: 0.65, shakeAmt: 0.45, lightX: bx, lightZ: bz, lightColor: PALETTE.red, lightIntensity: 4.0 });
       spawnShockwave(bx, 0.14, bz, PALETTE.red, 0.8, 5.2, 0.45);
     } else if (room.type === 'combat') {
-      const hasReinforcements = (room.layout === 'gauntlet' || room.layout === 'cross') || (run.floor >= 2 && random() < 0.55);
+      const combatCleared = getFloorCombatCleared();
+      const hasReinforcements = run.floor === 1
+        ? (combatCleared >= 2 && room.layout === 'gauntlet')
+        : run.floor === 2
+          ? (room.layout === 'gauntlet' || (room.layout === 'cross' && combatCleared >= 1) || (combatCleared >= 1 && random() < 0.42))
+          : ((room.layout === 'gauntlet' || room.layout === 'cross') || random() < 0.55);
       room.wavesLeft = hasReinforcements ? 1 : 0;
-      const count = 4 + Math.min(4, run.floor + Math.floor(random() * 2)) - (hasReinforcements ? 1 : 0);
-      const eliteChance = run.floor === 1 ? 0.22 : run.floor === 2 ? 0.34 : Math.min(0.52, 0.40 + (run.floor - 3) * 0.06);
-      const maxElites = run.floor === 1 ? 1 : run.floor <= 3 ? 2 : 3;
+      let count;
+      if (run.floor === 1 && combatCleared === 0) count = 3;
+      else if (run.floor === 1 && combatCleared === 1) count = 4;
+      else if (run.floor === 1) count = 4 + Math.floor(random() * 2) - (hasReinforcements ? 1 : 0);
+      else count = 4 + Math.min(4, (run.floor - 1) + Math.floor(random() * 2) + (combatCleared >= 2 ? 1 : 0)) - (hasReinforcements ? 1 : 0);
+      const eliteChance = run.floor === 1
+        ? (combatCleared === 0 ? 0 : combatCleared === 1 ? 0.18 : 0.24)
+        : run.floor === 2
+          ? (0.28 + Math.min(0.08, combatCleared * 0.03))
+          : Math.min(0.52, 0.36 + (run.floor - 3) * 0.06);
+      const maxElites = run.floor === 1
+        ? (combatCleared === 0 ? 0 : 1)
+        : run.floor === 2
+          ? (combatCleared === 0 ? 1 : 2)
+          : (run.floor === 3 ? 2 : 3);
       const eliteSlots = new Array(count).fill(null);
       let eliteCount = 0;
       for (let i = 0; i < count; i++) {
@@ -3998,7 +4038,12 @@ function enterRoom(key, entryDir = null) {
           eliteCount += 1;
         }
       }
-      if (eliteCount === 0 && (run.floor >= 2 || random() < 0.55)) {
+      const ensureElite = maxElites > 0 && (
+        run.floor >= 3
+        || (run.floor === 2 && (combatCleared >= 1 || random() < 0.65))
+        || (run.floor === 1 && combatCleared >= 2 && random() < 0.45)
+      );
+      if (eliteCount === 0 && ensureElite) {
         const idx = Math.floor(random() * count);
         eliteSlots[idx] = ELITE_MOD_KEYS[Math.floor(random() * ELITE_MOD_KEYS.length)];
         eliteCount = 1;
@@ -4013,13 +4058,15 @@ function enterRoom(key, entryDir = null) {
           if (pillars.some(pl => Math.hypot(ex - pl.x, ez - pl.z) < pl.r + 1.1)) continue;
           break;
         }
-        // Balanced tactical squads: ensure ranged + frontline mix
+        // Balanced tactical squads that introduce enemy archetypes smoothly
         let kind;
-        if (i === 0) kind = 'cultist';
+        if (run.floor === 1 && combatCleared === 0) {
+          kind = i === 0 ? 'cultist' : 'stalker';
+        } else if (i === 0) kind = 'cultist';
         else if (i === 1 && count >= 4) kind = 'brute';
         else {
           const roll = random();
-          kind = roll < 0.44 ? 'stalker' : roll < 0.76 ? 'cultist' : 'brute';
+          kind = roll < 0.46 ? 'stalker' : roll < 0.76 ? 'cultist' : 'brute';
         }
         spawnEnemy(kind, ex, ez, 1, eliteSlots[i]);
       }
@@ -4427,7 +4474,7 @@ function reset() {
     p = {
       x: -5.5, z: 0, vx: 0, vz: 0, facing: 0,
       hp: startMaxHp, maxHp: startMaxHp, bonusHp: 0,
-      xp: 0, xpNext: 45, level: 1,
+      xp: 0, xpNext: 38, level: 1,
       flasks: startFlasks, maxFlasks: startFlasks,
       relics: {},
       dmgBonus: 0, phoenixUsed: false,
@@ -4455,7 +4502,7 @@ function descendNextFloor() {
   const bonus = Math.round((250 + run.floor * 120) * getStats().ashMult);
   score += bonus;
   const prevHp = p.hp;
-  p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.20));
+  p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.25));
   const healed = Math.round(p.hp - prevHp);
   run.rooms = generateFloor(run.floor);
   enterRoom('0,0', null);
@@ -4482,8 +4529,9 @@ function pickSafeSpawnPos(minPlayerDist = 4.6) {
 
 function spawnReinforcementWave(room) {
   room.wavesLeft = Math.max(0, (room.wavesLeft || 0) - 1);
-  const count = Math.min(4, 2 + Math.floor((run.floor + 1) / 2));
-  const eliteIdx = (run.floor >= 2 || random() < 0.5) ? Math.floor(random() * count) : -1;
+  const count = run.floor === 1 ? 2 : Math.min(4, 2 + Math.floor(run.floor / 2));
+  const eliteIdx = (run.floor >= 3 || (run.floor === 2 && random() < 0.65) || (run.floor === 1 && random() < 0.30))
+    ? Math.floor(random() * count) : -1;
   showToast('Ambush! Reinforcements Incoming!', 2.0);
   sfx.bossAwaken();
   addPunch({ trauma: 0.36, shakeAmt: 0.22, lightX: p.x, lightZ: p.z, lightColor: PALETTE.magenta, lightIntensity: 2.8 });
@@ -4691,7 +4739,7 @@ function damagePlayer(rawDmg, srcX, srcZ) {
   const dmg = Math.max(1, Math.round(rawDmg * st.dmgReduce));
   p.hp -= dmg;
   spawnDamageNumber(p.x, 1.85, p.z, `-${dmg}`, 'player');
-  p.invuln = 0.62;
+  p.invuln = 0.72;
   p.hurtFlash = 0.24;
   p.squash = -0.85;
   const dx = p.x - srcX, dz = p.z - srcZ, len = Math.hypot(dx, dz) || 1;
@@ -5086,7 +5134,7 @@ function update(dt) {
       if (prev !== 'active') sfx.spikeSnap();
       if (tr.hitCd <= 0) {
         if (Math.hypot(p.x - tr.x, p.z - tr.z) < tr.r + 0.32) {
-          damagePlayer(20, tr.x, tr.z);
+          damagePlayer(Math.round(13 + (run.floor - 1) * 4), tr.x, tr.z);
           tr.hitCd = 0.45;
         }
         for (const e of [...enemies]) {
@@ -5214,10 +5262,13 @@ function update(dt) {
         }
         if (e.timer <= 0) {
           if (e.laserMesh) e.laserMesh.visible = false;
+          const prog = getDifficultyProgress();
+          const combatCleared = getFloorCombatCleared();
           const baseAng = Math.atan2(e.aimZ, e.aimX);
-          const spd = (10.5 + run.floor * 0.85) * (e.elite === 'swift' ? 1.15 : 1.0);
-          // 3-orb spread fan (5-orb fan on Floor 3+ or Elites on Floor 2+)
-          const spreadCount = (run.floor >= 3 || (e.elite && run.floor >= 2)) ? 5 : 3;
+          const spd = (8.8 + prog * 1.15) * (e.elite === 'swift' ? 1.14 : 1.0);
+          // 1 aimed orb in Realm I's opening chamber, 3-orb spread after, 5-orb fan on Floor 3+ or Floor 2+ Elites
+          const spreadCount = (run.floor === 1 && combatCleared === 0 && !e.elite)
+            ? 1 : (run.floor >= 3 || (e.elite && run.floor >= 2)) ? 5 : 3;
           const step = spreadCount === 5 ? 0.21 : 0.24;
           const half = (spreadCount - 1) / 2;
           for (let k = 0; k < spreadCount; k++) {
@@ -5225,7 +5276,7 @@ function update(dt) {
             fireProjectile(false, e.x + Math.cos(a) * 0.6, e.z + Math.sin(a) * 0.6, Math.cos(a) * spd, Math.sin(a) * spd, e.dmg, 0.30, MAT.enemyOrb);
           }
           sfx.cultistFire();
-          e.state = 'chase'; e.cd = Math.max(0.95, 1.55 - run.floor * 0.12) * e.cdMult;
+          e.state = 'chase'; e.cd = Math.max(0.95, 1.65 - prog * 0.14) * e.cdMult;
         }
       }
     } else if (e.kind === 'brute') {
@@ -5247,10 +5298,11 @@ function update(dt) {
             sfx.slam(true);
             addPunch({ trauma: 0.72, shakeAmt: 0.46, lightX: sx, lightZ: sz, lightColor: PALETTE.orange, lightIntensity: 4.8 });
             if (Math.hypot(p.x - sx, p.z - sz) < 3.4) damagePlayer(e.dmg, sx, sz);
-            // Radial fissure shock-orbs on impact
-            const fissures = (run.floor >= 2 || e.elite) ? 6 : 4;
+            // Radial fissure shock-orbs on impact (introduced smoothly after first Brute encounter)
+            const fissures = (run.floor === 1 && getFloorCombatCleared() <= 1 && !e.elite)
+              ? 0 : (run.floor >= 2 || e.elite) ? 6 : 4;
             const fOff = Math.atan2(p.z - sz, p.x - sx);
-            const fSpd = 8.4 + run.floor * 0.55;
+            const fSpd = 7.4 + getDifficultyProgress() * 0.65;
             for (let k = 0; k < fissures; k++) {
               const ang = fOff + (k / fissures) * Math.PI * 2;
               fireProjectile(false, sx + Math.cos(ang) * 0.85, sz + Math.sin(ang) * 0.85, Math.cos(ang) * fSpd, Math.sin(ang) * fSpd, Math.round(e.dmg * 0.68), 0.28, MAT.bossOrb);
@@ -5278,9 +5330,10 @@ function update(dt) {
             sfx.slam(true);
             addPunch({ trauma: 0.72, shakeAmt: 0.46, lightX: sx, lightZ: sz, lightColor: PALETTE.orange, lightIntensity: 4.8 });
             if (Math.hypot(p.x - sx, p.z - sz) < 3.3) damagePlayer(e.dmg, sx, sz);
-            const fissures = (run.floor >= 2 || e.elite) ? 6 : 4;
+            const fissures = (run.floor === 1 && getFloorCombatCleared() <= 1 && !e.elite)
+              ? 0 : (run.floor >= 2 || e.elite) ? 6 : 4;
             const fOff = Math.atan2(p.z - sz, p.x - sx);
-            const fSpd = 8.4 + run.floor * 0.55;
+            const fSpd = 7.4 + getDifficultyProgress() * 0.65;
             for (let k = 0; k < fissures; k++) {
               const ang = fOff + (k / fissures) * Math.PI * 2;
               fireProjectile(false, sx + Math.cos(ang) * 0.85, sz + Math.sin(ang) * 0.85, Math.cos(ang) * fSpd, Math.sin(ang) * fSpd, Math.round(e.dmg * 0.68), 0.28, MAT.bossOrb);
@@ -5296,13 +5349,16 @@ function update(dt) {
       }
     } else if (e.kind === 'boss') {
       // Three-Phase Boss Escalation (Phase 1: 100-65%, Phase 2: 65-30%, Phase 3 Fury: <30%)
+      const bossEase = Math.max(0, 1 - (run.floor - 1) * 0.45);
+      const bossProjMult = 1 - bossEase * 0.12;
+      const bossWarnAdd = bossEase * 0.12;
       const hpRatio = e.hp / e.maxHp;
       const targetPhase = hpRatio < 0.30 ? 3 : hpRatio < 0.65 ? 2 : 1;
       if (targetPhase > e.bossPhase && e.state !== 'phaseShift') {
         e.bossPhase = targetPhase;
         e.state = 'phaseShift';
-        e.timer = 0.78;
-        e.invuln = 0.82;
+        e.timer = 0.78 + bossWarnAdd;
+        e.invuln = 0.82 + bossWarnAdd;
         e._pendingAction = null;
         e.mesh.userData.warnRing.visible = true;
         // Cancel previous cast telegraphs cleanly before roaring
@@ -5318,7 +5374,7 @@ function update(dt) {
         updateBossBar();
         addPunch({ trauma: 0.9, shakeAmt: 0.6, flashColor: PALETTE.red, flashAlpha: 0.32, flashDecay: 4.0, flashMode: 'pulse', lightX: e.x, lightZ: e.z, lightColor: PALETTE.red, lightIntensity: 6.0 });
         const rx = e.x, rz = e.z;
-        addTelegraph('circle', rx, rz, 4.4, 0.76, () => {
+        addTelegraph('circle', rx, rz, 4.4, 0.76 + bossWarnAdd, () => {
           if (e.hp <= 0) return;
           emitBurst(rx, 0.8, rz, PALETTE.red, 44, 10.0, 0.62);
           spawnShockwave(rx, 0.2, rz, PALETTE.red, 0.6, 5.2, 0.36);
@@ -5326,21 +5382,22 @@ function update(dt) {
           sfx.slam(true);
           addPunch({ trauma: 0.85, shakeAmt: 0.56, lightX: rx, lightZ: rz, lightColor: PALETTE.red, lightIntensity: 6.2 });
           if (Math.hypot(p.x - rx, p.z - rz) < 4.45) damagePlayer(Math.round(e.dmg * 1.1), rx, rz);
-          const ringN = targetPhase === 3 ? 16 : 12;
-          const rSpd = targetPhase === 3 ? 11.2 : 9.6;
+          const ringN = (targetPhase === 3 ? 16 : 12) - (run.floor === 1 ? 2 : 0);
+          const rSpd = (targetPhase === 3 ? 11.2 : 9.6) * bossProjMult;
           for (let k = 0; k < ringN; k++) {
             const a = (k / ringN) * Math.PI * 2;
             fireProjectile(false, rx + Math.cos(a) * 1.2, rz + Math.sin(a) * 1.2, Math.cos(a) * rSpd, Math.sin(a) * rSpd, Math.round(e.dmg * 0.8), 0.34, MAT.bossOrb);
           }
-          // Summon phase adds (capped so arena stays fair and readable)
+          // Summon phase adds (gentler on Floor 1, ramping up in later realms)
           const nonBossCount = enemies.filter(o => o.kind !== 'boss').length;
           if (nonBossCount < 2) {
             const summons = targetPhase === 2
-              ? (e.bossArchetype === 0 ? ['stalker', 'stalker']
+              ? (e.bossArchetype === 0 ? ['stalker']
                 : e.bossArchetype === 1 ? ['brute', 'stalker']
                 : e.bossArchetype === 2 ? ['cultist', 'cultist']
                 : ['cultist', 'brute'])
-              : (e.bossArchetype >= 2 ? ['stalker', 'cultist'] : ['stalker', 'stalker']);
+              : (e.bossArchetype === 0 ? ['stalker']
+                : e.bossArchetype >= 2 ? ['stalker', 'cultist'] : ['stalker', 'stalker']);
             for (let si = 0; si < summons.length; si++) {
               const pos = pickSafeSpawnPos(4.5);
               const mod = (targetPhase === 3 && e.bossArchetype >= 3 && si === 0) ? 'swift' : null;
@@ -5352,7 +5409,7 @@ function update(dt) {
 
       const ph = e.bossPhase;
       const spdBoost = ph === 3 ? 1.38 : ph === 2 ? 1.20 : 1.0;
-      const cdBase = ph === 3 ? 0.72 : ph === 2 ? 1.02 : 1.32;
+      const cdBase = (ph === 3 ? 0.72 : ph === 2 ? 1.02 : 1.32) + bossEase * 0.28;
       e.cd -= dt;
       e.mesh.rotation.y = Math.atan2(nx, nz);
 
@@ -5361,7 +5418,7 @@ function update(dt) {
         if (e.timer <= 0) {
           e.mesh.userData.warnRing.visible = false;
           e.state = 'chase';
-          e.cd = 0.55;
+          e.cd = 0.55 + bossEase * 0.20;
         }
       } else if (e.state === 'chase') {
         e.x += nx * e.speed * spdBoost * slowMult * dt;
@@ -5370,15 +5427,15 @@ function update(dt) {
           e.attackIdx = (e.attackIdx + 1) % 5;
           if (e.attackIdx === 0) {
             // Attack 1: Staggered Spiral Ember Volleys (2 rings P1/P2, 3 rings P3)
-            e.state = 'volley'; e.timer = 0.42;
+            e.state = 'volley'; e.timer = 0.42 + bossWarnAdd;
             e.burstCount = ph === 3 ? 3 : 2;
             e.burstCd = 0;
             e._volleyOff = Math.atan2(dz, dx);
             e.mesh.userData.warnRing.visible = true;
           } else if (e.attackIdx === 1) {
             // Attack 2: Chained Dash Cleave (1 dash P1, 2 dashes P2, 3 dashes P3) + Cleave Nova
-            e.comboLeft = ph - 1;
-            e.state = 'dashWindup'; e.timer = ph === 3 ? 0.46 : 0.54;
+            e.comboLeft = run.floor === 1 ? Math.min(1, ph - 1) : (ph - 1);
+            e.state = 'dashWindup'; e.timer = (ph === 3 ? 0.46 : 0.54) + bossWarnAdd;
             const leadX = (p.x + p.vx * 0.22) - e.x, leadZ = (p.z + p.vz * 0.22) - e.z;
             const leadL = Math.hypot(leadX, leadZ) || 1;
             e.aimX = leadX / leadL; e.aimZ = leadZ / leadL;
@@ -5389,8 +5446,8 @@ function update(dt) {
             e.state = 'cast'; e.timer = 0.36;
             e._pendingAction = () => {
               const extra = e.bossArchetype === 1 ? 2 : 0;
-              const meteors = (ph === 3 ? 8 : ph === 2 ? 6 : 4) + extra;
-              const warnDur = ph === 3 ? 0.68 : ph === 2 ? 0.76 : 0.84;
+              const meteors = Math.max(3, (ph === 3 ? 8 : ph === 2 ? 6 : 4) + extra - (run.floor === 1 ? 1 : 0));
+              const warnDur = (ph === 3 ? 0.68 : ph === 2 ? 0.76 : 0.84) + bossWarnAdd;
               for (let i = 0; i < meteors; i++) {
                 let mx2, mz2;
                 if (i === 0) { mx2 = p.x; mz2 = p.z; }
@@ -5413,7 +5470,7 @@ function update(dt) {
             };
           } else if (e.attackIdx === 3) {
             // Attack 4: Infernal Nova Leap Slam (closes distance + expanding fire ring)
-            const slamDur = ph === 3 ? 0.64 : 0.76;
+            const slamDur = (ph === 3 ? 0.64 : 0.76) + bossWarnAdd;
             const leapD = Math.min(4.8, Math.max(0, dist - 1.4));
             const sx = THREE.MathUtils.clamp(e.x + nx * leapD, -HALF_W + 1.6, HALF_W - 1.6);
             const sz = THREE.MathUtils.clamp(e.z + nz * leapD, -HALF_D + 1.6, HALF_D - 1.6);
@@ -5426,8 +5483,8 @@ function update(dt) {
               sfx.slam(true);
               addPunch({ trauma: 0.78, shakeAmt: 0.5, lightX: sx, lightZ: sz, lightColor: PALETTE.orange, lightIntensity: 5.4 });
               if (Math.hypot(p.x - sx, p.z - sz) < slamR + 0.1) damagePlayer(Math.round(e.dmg * 1.15), sx, sz);
-              const orbs = ph === 3 ? 12 : ph === 2 ? 10 : 8;
-              const oSpd = ph === 3 ? 10.6 : 9.0;
+              const orbs = (ph === 3 ? 12 : ph === 2 ? 10 : 8) - (run.floor === 1 ? 2 : 0);
+              const oSpd = (ph === 3 ? 10.6 : 9.0) * bossProjMult;
               const oOff = Math.atan2(p.z - sz, p.x - sx);
               for (let k = 0; k < orbs; k++) {
                 const a = oOff + (k / orbs) * Math.PI * 2;
@@ -5436,7 +5493,7 @@ function update(dt) {
             }, 0, 1, 'volatile', e);
           } else {
             // Attack 5: Aimed Cinder Spread Barrage (3 rapid aimed fans while advancing)
-            e.state = 'barrage'; e.timer = 0.34;
+            e.state = 'barrage'; e.timer = 0.34 + bossWarnAdd;
             e.burstCount = ph === 3 ? 4 : 3;
             e.burstCd = 0;
             e.mesh.userData.warnRing.visible = true;
@@ -5454,8 +5511,8 @@ function update(dt) {
         if (e.timer <= 0) {
           e.burstCd -= dt;
           if (e.burstCd <= 0 && e.burstCount > 0) {
-            const count = (ph === 3 ? 14 : ph === 2 ? 12 : 10) + (e.bossArchetype >= 2 ? 2 : 0);
-            const spd = ph === 3 ? 11.2 : ph === 2 ? 10.0 : 8.9;
+            const count = (ph === 3 ? 14 : ph === 2 ? 12 : 10) + (e.bossArchetype >= 2 ? 2 : 0) - (run.floor === 1 ? 2 : 0);
+            const spd = (ph === 3 ? 11.2 : ph === 2 ? 10.0 : 8.9) * bossProjMult;
             const off = e._volleyOff;
             for (let i = 0; i < count; i++) {
               const a = off + (i / count) * Math.PI * 2;
@@ -5463,7 +5520,7 @@ function update(dt) {
             }
             e._volleyOff += Math.PI / count;
             e.burstCount -= 1;
-            e.burstCd = ph === 3 ? 0.28 : 0.36;
+            e.burstCd = (ph === 3 ? 0.28 : 0.36) + bossEase * 0.06;
             sfx.slam(false);
             addPunch({ trauma: 0.38, shakeAmt: 0.24, lightX: e.x, lightZ: e.z, lightColor: PALETTE.orange, lightIntensity: 3.4 });
           }
@@ -5483,13 +5540,13 @@ function update(dt) {
             const fan = (ph === 3 || e.bossArchetype >= 2) ? 5 : 3;
             const step = fan === 5 ? 0.19 : 0.24;
             const half = (fan - 1) / 2;
-            const spd = ph === 3 ? 12.6 : ph === 2 ? 11.4 : 10.2;
+            const spd = (ph === 3 ? 12.6 : ph === 2 ? 11.4 : 10.2) * bossProjMult;
             for (let k = 0; k < fan; k++) {
               const a = baseAng + (k - half) * step;
               fireProjectile(false, e.x + Math.cos(a) * 1.1, e.z + Math.sin(a) * 1.1, Math.cos(a) * spd, Math.sin(a) * spd, Math.round(e.dmg * 0.82), 0.32, MAT.bossOrb);
             }
             e.burstCount -= 1;
-            e.burstCd = ph === 3 ? 0.24 : 0.30;
+            e.burstCd = (ph === 3 ? 0.24 : 0.30) + bossEase * 0.06;
             sfx.cultistFire();
           }
           if (e.burstCount <= 0) {
@@ -5506,7 +5563,7 @@ function update(dt) {
         e.timer -= dt;
         if (e.timer <= 0) {
           e.state = 'bossDash'; e.timer = 0.34;
-          const dashSpd = ph === 3 ? 27 : 24.5;
+          const dashSpd = (ph === 3 ? 27 : 24.5) * bossProjMult;
           e.vx = e.aimX * dashSpd; e.vz = e.aimZ * dashSpd;
           sfx.dash(true);
           addPunch({ trauma: 0.45, shakeAmt: 0.28, kickX: e.aimX * 0.28, kickZ: e.aimZ * 0.28 });
@@ -5522,7 +5579,7 @@ function update(dt) {
           if (dist < 2.85) damagePlayer(Math.round(e.dmg * 0.95), e.x, e.z);
           if (e.comboLeft > 0) {
             e.comboLeft -= 1;
-            e.state = 'dashWindup'; e.timer = ph === 3 ? 0.38 : 0.45;
+            e.state = 'dashWindup'; e.timer = (ph === 3 ? 0.38 : 0.45) + bossWarnAdd;
             const leadX = (p.x + p.vx * 0.18) - e.x, leadZ = (p.z + p.vz * 0.18) - e.z;
             const leadL = Math.hypot(leadX, leadZ) || 1;
             e.aimX = leadX / leadL; e.aimZ = leadZ / leadL;
@@ -5679,7 +5736,7 @@ function update(dt) {
         if (p.xp >= p.xpNext) {
           p.xp -= p.xpNext;
           p.level += 1;
-          p.xpNext = Math.round(p.xpNext * 1.45 + 15);
+          p.xpNext = Math.round(p.xpNext * 1.42 + 15);
           const prevHp = p.hp;
           p.hp = Math.min(p.maxHp, p.hp + 10);
           const healed = Math.round(p.hp - prevHp);
