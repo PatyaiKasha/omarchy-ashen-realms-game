@@ -197,6 +197,22 @@
   .stat-box .val { font-size: 18px; font-weight: 700; color: var(--foreground); margin-top: 3px; }
   .stat-box.hi .val { color: var(--accent); }
   .stat-empty { padding: 22px 12px; font-size: 14px; color: color-mix(in srgb, var(--foreground) 60%, var(--background)); }
+  #over > div { max-width: min(780px, 92vw); max-height: 92vh; overflow-y: auto; padding: 24px 30px; }
+  #over h1 { font-size: 42px; margin-bottom: 4px; }
+  #over-detail { margin: 4px 0 6px; font-size: 14px; color: color-mix(in srgb, var(--foreground) 84%, var(--background)); }
+  .over-badges { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .run-grade { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 99px; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--grade-col, var(--accent)); background: color-mix(in srgb, var(--grade-col, var(--accent)) 14%, var(--background)); border: 1px solid color-mix(in srgb, var(--grade-col, var(--accent)) 55%, transparent); }
+  .run-grade strong { font-size: 14px; }
+  #over-best { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; color: var(--yellow); background: color-mix(in srgb, var(--yellow) 16%, var(--background)); border: 1px solid color-mix(in srgb, var(--yellow) 55%, transparent); }
+  #over-best:empty { display: none; }
+  .run-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0 10px; text-align: left; }
+  .run-stat { padding: 9px 11px; border-radius: 9px; background: color-mix(in srgb, var(--foreground) 6%, var(--background)); border: 1px solid color-mix(in srgb, var(--rs-col, var(--foreground)) 26%, transparent); border-top: 2px solid color-mix(in srgb, var(--rs-col, var(--foreground)) 65%, transparent); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .run-stat .rs-lbl { font-size: 10px; letter-spacing: 0.7px; text-transform: uppercase; color: color-mix(in srgb, var(--foreground) 60%, var(--background)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .run-stat .rs-val { font-size: 18px; font-weight: 800; line-height: 1.2; color: var(--rs-col, var(--foreground)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .run-stat .rs-sub { font-size: 11px; line-height: 1.25; color: color-mix(in srgb, var(--foreground) 68%, var(--background)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #over-relics { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 8px 0 6px; min-height: 22px; }
+  .over-relics-lbl { font-size: 11px; letter-spacing: 0.8px; text-transform: uppercase; color: color-mix(in srgb, var(--foreground) 58%, var(--background)); margin-right: 2px; }
+  #over-ash { font-size: 13px; margin: 6px 0 2px; }
   .hud-player { font-size: 11px; color: var(--cyan); letter-spacing: 0.5px; }
   #stats-body { overflow-x: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
   .screen > div, .modal-box { touch-action: pan-y; }
@@ -269,6 +285,12 @@
     .screen > div { padding: 20px 18px; max-height: 92vh; overflow-y: auto; }
     .screen h1 { font-size: 34px; letter-spacing: 2px; margin-bottom: 8px; }
     .screen p { font-size: 14px; }
+    #over > div { padding: 18px 16px; }
+    #over h1 { font-size: 30px; }
+    .run-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 10px 0 8px; }
+    .run-stat { padding: 7px 9px; }
+    .run-stat .rs-val { font-size: 15px; }
+    .run-stat .rs-sub { font-size: 10px; }
     .modal-box { padding: 18px 16px; }
     .modal-box h2 { font-size: 22px; }
     .stats-table { font-size: 12px; }
@@ -295,6 +317,12 @@
     .screen > div { padding: 14px 22px; max-height: 92vh; overflow-y: auto; }
     .screen h1 { font-size: 30px; margin-bottom: 6px; letter-spacing: 2px; }
     .screen p { font-size: 13px; margin: 5px 0; }
+    #over > div { padding: 12px 18px; }
+    #over h1 { font-size: 26px; }
+    .run-stats-grid { gap: 5px; margin: 8px 0 6px; }
+    .run-stat { padding: 6px 8px; }
+    .run-stat .rs-val { font-size: 14px; }
+    .run-stat .rs-sub { font-size: 10px; }
     .btn-row { margin-top: 10px; gap: 8px; }
     .btn { padding: 7px 14px; font-size: 13px; }
     #touch-stick-zone { width: 170px; height: 144px; min-height: 130px; }
@@ -419,7 +447,9 @@
 <div id="over" class="screen"><div>
   <h1 id="over-title">FALLEN IN ASH</h1>
   <p id="over-detail"></p>
-  <p id="over-best" class="key"></p>
+  <div class="over-badges"><span id="over-grade" class="run-grade"></span><span id="over-best" class="key"></span></div>
+  <div id="over-stats" class="run-stats-grid"></div>
+  <div id="over-relics"></div>
   <p id="over-ash" class="dim"></p>
   <div class="btn-row">
     <button id="btn-retry" class="btn" type="button">Descend Again (Space)</button>
@@ -1636,6 +1666,23 @@ function getBossArchetypeForFloor(floorNum) {
 function getBossDef(archetypeIdx) {
   return BOSS_ARCHETYPES[archetypeIdx] || BOSS_ARCHETYPES[0];
 }
+let _activeDamageSource = null;
+function enemyDisplayName(e) {
+  if (!e) return 'Dungeon Hazard';
+  if (e.kind === 'boss') {
+    const raw = getBossDef(e.bossArchetype).name;
+    return raw.toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase());
+  }
+  const base = e.kind === 'stalker' ? 'Ash Stalker'
+    : e.kind === 'cultist' ? 'Ash Cultist'
+    : e.kind === 'brute' ? 'Ember Brute'
+    : 'Dungeon Foe';
+  if (e.elite && ELITE_MODS[e.elite]) {
+    const lbl = ELITE_MODS[e.elite].label;
+    return `${lbl[0] + lbl.slice(1).toLowerCase()} ${base}`;
+  }
+  return base;
+}
 
 const defaultMeta = () => ({ ashShards: 0, totalRuns: 0, bestFloor: 1, skills: { vitality: 0, fury: 0, stride: 0, alchemy: 0, greed: 0, phoenix: 0 } });
 let meta = FIXED_SEED ? defaultMeta() : (() => {
@@ -1715,6 +1762,8 @@ function recordCompletedRun() {
     kills: run.kills || 0,
     bosses: run.bossesSlain || 0,
     relics: run.relicsCollected || 0,
+    elites: run.elitesSlain || 0,
+    killedBy: run.killedBy || '',
     duration: Math.round(run.elapsed || 0),
     at: Date.now(),
   });
@@ -3431,9 +3480,14 @@ function saveRunState() {
     roomsCleared: run.roomsCleared,
     kills: run.kills,
     bossesSlain: run.bossesSlain || 0,
+    elitesSlain: run.elitesSlain || 0,
     relicsCollected: run.relicsCollected || 0,
     damageDealt: run.damageDealt || 0,
+    damageTaken: run.damageTaken || 0,
+    maxHit: run.maxHit || 0,
+    hitsLanded: run.hitsLanded || 0,
     critsLanded: run.critsLanded || 0,
+    flasksUsed: run.flasksUsed || 0,
     elapsed: run.elapsed || 0,
     runAsh: run.runAsh,
     curKey: run.curKey,
@@ -4264,7 +4318,7 @@ function addTelegraph(kind, x, z, radius, duration, onTrigger, angle = 0, length
     fxGroup.add(g);
     mesh = { group: g, fill: null, laneCore: core, laneW: radius * 2 };
   }
-  telegraphs.push({ kind, x, z, radius, duration, elapsed: 0, mesh, onTrigger, owner });
+  telegraphs.push({ kind, x, z, radius, duration, elapsed: 0, mesh, onTrigger, owner, style });
 }
 
 function updateDoorsVisual() {
@@ -4717,6 +4771,8 @@ function renderSkillTree() {
       renderSkillTree();
       updateTitleMeta();
       updateHud();
+      const ashTot = $('over-ash-total');
+      if (ashTot) ashTot.textContent = `Total: ${meta.ashShards}`;
     });
     grid.appendChild(node);
   }
@@ -4828,9 +4884,15 @@ function reset() {
       roomsCleared: savedState.roomsCleared || 0,
       kills: savedState.kills || 0,
       bossesSlain: savedState.bossesSlain || 0,
+      elitesSlain: savedState.elitesSlain || 0,
       relicsCollected: savedState.relicsCollected || 0,
       damageDealt: savedState.damageDealt || 0,
+      damageTaken: savedState.damageTaken || 0,
+      maxHit: savedState.maxHit || 0,
+      hitsLanded: savedState.hitsLanded || 0,
       critsLanded: savedState.critsLanded || 0,
+      flasksUsed: savedState.flasksUsed || 0,
+      killedBy: null,
       elapsed: savedState.elapsed || 0,
       runAsh: savedState.runAsh || 0,
       curKey: savedState.curKey,
@@ -4864,9 +4926,15 @@ function reset() {
       roomsCleared: 0,
       kills: 0,
       bossesSlain: 0,
+      elitesSlain: 0,
       relicsCollected: 0,
       damageDealt: 0,
+      damageTaken: 0,
+      maxHit: 0,
+      hitsLanded: 0,
       critsLanded: 0,
+      flasksUsed: 0,
+      killedBy: null,
       elapsed: 0,
       runAsh: 0,
       curKey: '0,0',
@@ -4981,6 +5049,8 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false, fromMelee = fals
   e.sinceDamaged = 0;
   e.regenAcc = 0;
   run.damageDealt = (run.damageDealt || 0) + dmg;
+  run.hitsLanded = (run.hitsLanded || 0) + 1;
+  if (dmg > (run.maxHit || 0)) run.maxHit = dmg;
   if (isCrit) run.critsLanded = (run.critsLanded || 0) + 1;
   e.flash = isCrit ? 0.17 : 0.13;
   e.flashCrit = isCrit;
@@ -5078,10 +5148,12 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false, fromMelee = fals
     score += Math.round(e.scoreVal * st.ashMult);
     run.kills += 1;
     if (isBoss) run.bossesSlain = (run.bossesSlain || 0) + 1;
+    if (isElite) run.elitesSlain = (run.elitesSlain || 0) + 1;
 
     // Volatile Elite: leaves a telegraphed fiery detonation + shrapnel embers on death
     if (e.elite === 'volatile') {
       const vx = e.x, vz = e.z, vDmg = Math.round(e.dmg * 1.25);
+      const volatileSrc = `${enemyDisplayName(e)} Blast`;
       sfx.volatileArm();
       spawnDamageNumber(vx, 2.35, vz, 'VOLATILE!', 'elite');
       addTelegraph('circle', vx, vz, 3.45, 0.95, () => {
@@ -5093,9 +5165,9 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false, fromMelee = fals
         addPunch({ trauma: 0.78, shakeAmt: 0.52, lightX: vx, lightZ: vz, lightColor: PALETTE.orange, lightIntensity: 5.5 });
         for (let k = 0; k < 6; k++) {
           const ang = (k / 6) * Math.PI * 2 + 0.25;
-          fireProjectile(false, vx + Math.cos(ang) * 0.7, vz + Math.sin(ang) * 0.7, Math.cos(ang) * 8.8, Math.sin(ang) * 8.8, Math.round(vDmg * 0.65), 0.28, MAT.bossOrb);
+          fireProjectile(false, vx + Math.cos(ang) * 0.7, vz + Math.sin(ang) * 0.7, Math.cos(ang) * 8.8, Math.sin(ang) * 8.8, Math.round(vDmg * 0.65), 0.28, MAT.bossOrb, false, false, { sourceName: volatileSrc });
         }
-        if (Math.hypot(p.x - vx, p.z - vz) < 3.5) damagePlayer(vDmg, vx, vz);
+        if (Math.hypot(p.x - vx, p.z - vz) < 3.5) damagePlayer(vDmg, vx, vz, volatileSrc);
         for (const o of [...enemies]) {
           const od = Math.hypot(o.x - vx, o.z - vz);
           if (od < 3.5 + o.radius) {
@@ -5138,11 +5210,86 @@ function damageEnemy(e, rawDmg, knockX, knockZ, isCrit = false, fromMelee = fals
   }
 }
 
-function damagePlayer(rawDmg, srcX, srcZ) {
+function evaluateRunGrade(dmgDealt, dmgTaken, bosses, elites) {
+  const floorPts = Math.max(0, (run.floor - 1)) * 24;
+  const bossPts = bosses * 22;
+  const elitePts = Math.min(24, elites * 4);
+  const roomPts = Math.min(36, (run.roomsCleared || 0) * 2.5);
+  const killPts = Math.min(30, (run.kills || 0) * 0.45);
+  const scorePts = Math.min(32, score / 300);
+  const ratio = dmgDealt / Math.max(1, dmgTaken);
+  const effPts = (dmgDealt >= 1200 && ratio >= 22) ? 8 : (dmgDealt >= 600 && ratio >= 12) ? 4 : 0;
+  const rating = floorPts + bossPts + elitePts + roomPts + killPts + scorePts + effPts;
+  if (rating >= 145) return { letter: 'S', label: 'Legendary Run', col: 'var(--yellow)' };
+  if (rating >= 85) return { letter: 'A', label: 'Strong Run', col: 'var(--magenta)' };
+  if (rating >= 40) return { letter: 'B', label: 'Solid Run', col: 'var(--accent)' };
+  if (rating >= 16) return { letter: 'C', label: 'Promising Run', col: 'var(--cyan)' };
+  return { letter: 'D', label: 'Brief Descent', col: 'var(--foreground)' };
+}
+
+function renderRunOverStats(banked, prevBest, prevRuns = 0, prevAvg = 0) {
+  const roman = ROMAN[Math.min(run.floor - 1, ROMAN.length - 1)] || `${run.floor}`;
+  const biome = getBiome(run.floor);
+  const dur = Math.max(0, run.elapsed || 0);
+  const dmgDealt = Math.round(run.damageDealt || 0);
+  const dmgTaken = Math.round(run.damageTaken || 0);
+  const hits = run.hitsLanded || 0;
+  const crits = run.critsLanded || 0;
+  const critPct = hits > 0 ? Math.round((crits / hits) * 100) : 0;
+  const dps = dur >= 1 ? Math.round(dmgDealt / dur) : dmgDealt;
+  const isNewBest = score > (prevBest ?? 0);
+  let scoreSub;
+  if (prevRuns > 0 && prevAvg > 0) {
+    const deltaPct = Math.round(((score - prevAvg) / prevAvg) * 100);
+    scoreSub = `${deltaPct >= 0 ? '+' : ''}${deltaPct}% vs avg (${formatScore(prevAvg)})`;
+  } else {
+    scoreSub = isNewBest ? 'New Record!' : (prevBest !== null ? `Best: ${formatScore(prevBest)}` : 'First Run');
+  }
+  const bosses = run.bossesSlain || 0;
+  const elites = run.elitesSlain || 0;
+  const flasks = run.flasksUsed || 0;
+
+  const grade = evaluateRunGrade(dmgDealt, dmgTaken, bosses, elites);
+  const gradeEl = $('over-grade');
+  gradeEl.style.setProperty('--grade-col', grade.col);
+  gradeEl.innerHTML = `RANK <strong>${grade.letter}</strong> · ${escHtml(grade.label)}`;
+
+  const cards = [
+    { lbl: 'Score', val: formatScore(score), sub: scoreSub, col: 'var(--accent)' },
+    { lbl: 'Realm Reached', val: `Realm ${roman}`, sub: biome.name, col: 'var(--yellow)' },
+    { lbl: 'Duration', val: formatDuration(dur), sub: `LV ${p.level} · ${run.roomsCleared} Rooms`, col: 'var(--cyan)' },
+    { lbl: 'Ash Earned', val: `+${banked}`, sub: `Total: ${meta.ashShards}`, subId: 'over-ash-total', col: 'var(--orange)' },
+    { lbl: 'Foes Slain', val: `${run.kills}`, sub: `${bosses} Boss · ${elites} Elite`, col: 'var(--red)' },
+    { lbl: 'Damage Dealt', val: formatScore(dmgDealt), sub: `${formatScore(dps)} DPS · Max ${formatScore(run.maxHit || 0)}`, col: 'var(--orange)' },
+    { lbl: 'Critical Hits', val: `${crits}`, sub: `${critPct}% Rate · ${hits} Hits`, col: 'var(--yellow)' },
+    { lbl: 'Damage Taken', val: formatScore(dmgTaken), sub: `${flasks} Flask${flasks === 1 ? '' : 's'}${p.phoenixUsed ? ' · Revived' : ''}`, col: 'var(--green)' },
+  ];
+
+  $('over-stats').innerHTML = cards.map(c =>
+    `<div class="run-stat" style="--rs-col:${c.col}"><div class="rs-lbl">${c.lbl}</div><div class="rs-val">${escHtml(c.val)}</div><div class="rs-sub"${c.subId ? ` id="${c.subId}"` : ''}>${escHtml(c.sub)}</div></div>`
+  ).join('');
+
+  const relicEntries = Object.entries(p.relics || {}).filter(([, v]) => v > 0);
+  const relicsEl = $('over-relics');
+  if (relicEntries.length > 0) {
+    const totalRelics = relicEntries.reduce((sum, [, cnt]) => sum + cnt, 0);
+    const badges = relicEntries.map(([id, cnt]) => {
+      const def = RELICS.find(r => r.id === id);
+      if (!def) return '';
+      return `<span class="relic-badge"><span class="relic-ico" style="color:${def.uiColor || def.color}">${skillIconSvg(def.id)}</span>${escHtml(def.name)}${cnt > 1 ? ` x${cnt}` : ''}</span>`;
+    }).join('');
+    relicsEl.innerHTML = `<span class="over-relics-lbl">Relics (${totalRelics})</span>${badges}`;
+  } else {
+    relicsEl.innerHTML = '<span class="over-relics-lbl">No relics claimed this run</span>';
+  }
+}
+
+function damagePlayer(rawDmg, srcX, srcZ, sourceName = null) {
   if (p.invuln > 0 || p.dashTimer > 0 || state !== 'playing') return;
   const st = getStats();
   const dmg = Math.max(1, Math.round(rawDmg * st.dmgReduce));
   p.hp -= dmg;
+  run.damageTaken = (run.damageTaken || 0) + dmg;
   spawnDamageNumber(p.x, 1.85, p.z, `-${dmg}`, 'player');
   p.invuln = 0.72;
   p.hurtFlash = 0.24;
@@ -5194,19 +5341,27 @@ function damagePlayer(rawDmg, srcX, srcZ) {
     }
 
     // Player died: bank Ash Shards permanently, log player stats & clear mid-run save
+    run.killedBy = sourceName || _activeDamageSource || 'Dungeon Hazard';
+    const prevBest = best;
+    const apBefore = getActivePlayer();
+    const prevRuns = apBefore.runs;
+    const prevAvg = prevRuns > 0 ? Math.round(apBefore.totalScore / prevRuns) : 0;
     const banked = run.runAsh;
     meta.ashShards += banked;
     meta.totalRuns += 1;
     if (run.floor > meta.bestFloor) meta.bestFloor = run.floor;
     saveMeta();
     recordCompletedRun();
+    run.runAsh = 0;
     clearSavedRun();
-    $('over-ash').textContent = `Kept +${banked} Ash Shards (Total: ${meta.ashShards}) — press T for Skill Tree`;
+    renderRunOverStats(banked, prevBest, prevRuns, prevAvg);
+    $('over-ash').textContent = `Ash Shards banked permanently — press T for Skill Tree`;
     $('boss-bar-wrap').classList.remove('show');
     $('prompt-hint').classList.remove('show');
+    const ap = getActivePlayer();
     endRound(false, {
       title: 'FALLEN IN ASH',
-      detail: `Realm ${ROMAN[Math.min(run.floor - 1, ROMAN.length - 1)] || run.floor} · ${run.roomsCleared} Rooms · ${run.kills} Foes Slain · Score ${formatScore(score)}`,
+      detail: `Slain by ${run.killedBy} · Player: ${ap.name}`,
     });
   }
   updateHud();
@@ -5231,6 +5386,7 @@ function fireProjectile(fromPlayer, x, z, vx, vz, dmg, radius, mat, pierce = fal
     turnRate: opts?.turnRate ?? 0,
     chill: !!opts?.chill,
     burstColor: opts?.burstColor ?? PALETTE.orange,
+    sourceName: opts?.sourceName ?? _activeDamageSource ?? null,
   });
 }
 
@@ -5430,6 +5586,7 @@ function performDash(mx, mz) {
 function useFlask() {
   if (p.flasks <= 0 || p.hp >= p.maxHp) return;
   p.flasks -= 1;
+  run.flasksUsed = (run.flasksUsed || 0) + 1;
   const prevHp = p.hp;
   const amt = getStats().healAmt;
   p.hp = Math.min(p.maxHp, p.hp + amt);
@@ -5605,7 +5762,7 @@ function update(dt) {
       if (prev !== 'active') sfx.spikeSnap();
       if (tr.hitCd <= 0) {
         if (Math.hypot(p.x - tr.x, p.z - tr.z) < tr.r + 0.32) {
-          damagePlayer(Math.round(13 + (run.floor - 1) * 4), tr.x, tr.z);
+          damagePlayer(Math.round(13 + (run.floor - 1) * 4), tr.x, tr.z, 'Spike Trap');
           tr.hitCd = 0.45;
         }
         for (const e of [...enemies]) {
@@ -5629,12 +5786,17 @@ function update(dt) {
     if (tg.elapsed >= tg.duration) {
       fxGroup.remove(tg.mesh.group);
       telegraphs.splice(i, 1);
-      if (tg.onTrigger) tg.onTrigger();
+      if (tg.onTrigger) {
+        _activeDamageSource = tg.owner ? enemyDisplayName(tg.owner) : (tg.style === 'volatile' ? 'Volatile Blast' : null);
+        tg.onTrigger();
+        _activeDamageSource = null;
+      }
     }
   }
 
   // Enemy AI
   for (const e of [...enemies]) {
+    _activeDamageSource = enemyDisplayName(e);
     e.flash = Math.max(0, e.flash - dt);
     e.chill = Math.max(0, e.chill - dt);
     e.invuln = Math.max(0, (e.invuln || 0) - dt);
@@ -6672,6 +6834,7 @@ function update(dt) {
       }
     }
   }
+  _activeDamageSource = null;
 
   // Projectiles
   for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -6714,7 +6877,7 @@ function update(dt) {
         }
       } else {
         if (Math.hypot(pr.x - p.x, pr.z - p.z) < pr.radius + 0.45) {
-          damagePlayer(pr.dmg, pr.x, pr.z);
+          damagePlayer(pr.dmg, pr.x, pr.z, pr.sourceName || 'Enemy Bolt');
           if (pr.chill) p.chill = Math.max(p.chill || 0, 1.25);
           dead = true;
         }
